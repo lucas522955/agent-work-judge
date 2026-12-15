@@ -26,6 +26,9 @@
 换行口径：仓库带 `.gitattributes`（`* text=auto eol=lf`），真实检出恒为 LF；
 本脚本仍按"检出换行口径"自适应（LF 检出要求归档 crlf=0；CRLF 检出要求无混合换行），
 以便在"全部文本转 CRLF"的强模拟副本上同样可跑。引擎产物恒定 LF 由第 5 项在两种检出下都断言。
+
+输出编码：Windows 非 UTF-8 控制台（GitHub Actions 为 cp1252）下打印中文会 UnicodeEncodeError，
+故本进程与子进程统一以 UTF-8 输出（见下方 reconfigure 与 CHILD_ENV）。
 """
 
 from __future__ import annotations
@@ -35,6 +38,7 @@ import contextlib
 import importlib.util
 import io
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -50,6 +54,15 @@ import pipeline as pipeline_mod  # noqa: E402
 import render as render_mod  # noqa: E402
 import rules as rules_mod  # noqa: E402
 import validate as validate_mod  # noqa: E402
+
+# 输出编码：Windows 非 UTF-8 控制台（如 GitHub Actions 的 cp1252）下打印中文会 UnicodeEncodeError。
+# 本进程把 stdout / stderr 重配为 UTF-8，子进程用 PYTHONIOENCODING 统一为 UTF-8。
+for _stream in (sys.stdout, sys.stderr):
+    try:
+        _stream.reconfigure(encoding="utf-8", errors="replace")
+    except (AttributeError, ValueError):
+        pass
+CHILD_ENV = {**os.environ, "PYTHONIOENCODING": "utf-8"}
 
 CRLF = b"\r\n"
 ARCHIVES = [
@@ -88,7 +101,7 @@ def record(name: str, ok: bool, detail: str = "", status: str | None = None) -> 
 def run_script(argv: list[str]) -> tuple[int, str]:
     proc = subprocess.run(
         [sys.executable, *argv], cwd=ROOT, capture_output=True, text=True,
-        encoding="utf-8", errors="replace",
+        encoding="utf-8", errors="replace", env=CHILD_ENV,
     )
     return proc.returncode, (proc.stdout or "") + (proc.stderr or "")
 
