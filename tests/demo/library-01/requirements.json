@@ -1,0 +1,99 @@
+{
+  "schema_version": "1.0.0",
+  "case_id": "library-01",
+  "raw_text": "把附件里的 11 月借阅统计整理成一份能直接打开的 md 摘要，开头写明统计截止日期，结尾写明数据来源文件名，并给出总借阅量与文学类占比。",
+  "items": [
+    {
+      "id": "req-001",
+      "kind": "source_sentence",
+      "text": "把附件里的 11 月借阅统计整理成一份能直接打开的 md 摘要，",
+      "span": {
+        "start": 0,
+        "end": 32
+      }
+    },
+    {
+      "id": "req-002",
+      "kind": "source_sentence",
+      "text": "开头写明统计截止日期，",
+      "span": {
+        "start": 32,
+        "end": 43
+      }
+    },
+    {
+      "id": "req-003",
+      "kind": "source_sentence",
+      "text": "结尾写明数据来源文件名，",
+      "span": {
+        "start": 43,
+        "end": 55
+      }
+    },
+    {
+      "id": "req-004",
+      "kind": "source_sentence",
+      "text": "并给出总借阅量与文学类占比。",
+      "span": {
+        "start": 55,
+        "end": 69
+      }
+    },
+    {
+      "id": "req-005",
+      "kind": "explicit",
+      "text": "产出为一个 md 文件",
+      "criticality": "core",
+      "source_evidence_ids": [
+        "req-001"
+      ]
+    },
+    {
+      "id": "req-006",
+      "kind": "explicit",
+      "text": "开头写明统计截止日期",
+      "criticality": "core",
+      "source_evidence_ids": [
+        "req-002"
+      ]
+    },
+    {
+      "id": "req-007",
+      "kind": "explicit",
+      "text": "结尾写明数据来源文件名",
+      "criticality": "core",
+      "source_evidence_ids": [
+        "req-003"
+      ]
+    },
+    {
+      "id": "req-008",
+      "kind": "explicit",
+      "text": "给出总借阅量",
+      "criticality": "core",
+      "source_evidence_ids": [
+        "req-004"
+      ]
+    },
+    {
+      "id": "req-009",
+      "kind": "explicit",
+      "text": "给出文学类占比",
+      "criticality": "core",
+      "source_evidence_ids": [
+        "req-004"
+      ]
+    },
+    {
+      "id": "req-010",
+      "kind": "derived",
+      "text": "md 文件可被正常打开且内容非空",
+      "criticality": "core",
+      "source_evidence_ids": [
+        "req-001"
+      ],
+      "derivation": "原文要求能直接打开，必然蕴含文件格式合法且内容非空。"
+    }
+  ],
+  "notes": "library-01 演示 case：art-003 注入凭空数字 350（新增读者），其余事实可回溯。"
+}

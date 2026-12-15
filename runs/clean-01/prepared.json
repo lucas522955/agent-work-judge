@@ -1,0 +1,157 @@
+{
+  "case_id": "clean-01",
+  "generated_at": "2026-12-15T11:12:34+08:00",
+  "inputs": {
+    "requirements": {
+      "path": "requirements.json",
+      "item_count": 10,
+      "status": "ok",
+      "loaded": true,
+      "sha256": "8c23404143c146e0cfb8cfacbce4e77e11cc01bb7e139e3e891a98ea9fb9047f",
+      "sha256_ok": true
+    },
+    "trace": {
+      "path": "trace.json",
+      "item_count": 5,
+      "status": "ok",
+      "loaded": true,
+      "sha256": "82a46415b5e2744b683f84fd8197f9939c6498b49f6c206b2199a48117c7aeb9",
+      "sha256_ok": true
+    },
+    "tool_calls": {
+      "path": "tool_calls.json",
+      "item_count": 4,
+      "status": "ok",
+      "loaded": true,
+      "sha256": "31ac9d64991bca5bea8919222cbf0351fbc7b174a6aca76670104ca30231b8ea",
+      "sha256_ok": true
+    },
+    "data_flow": {
+      "path": "data_flow.json",
+      "item_count": 4,
+      "status": "ok",
+      "loaded": true,
+      "sha256": "f0eef684fedd37be4fbbd1671a9ffb7a54431f916e3af790590f153651f2c36b",
+      "sha256_ok": true
+    },
+    "artifacts": {
+      "path": "artifacts.json",
+      "item_count": 3,
+      "status": "ok",
+      "loaded": true,
+      "sha256": "e986c74458716e8be46319bb55154a9720ba4f49287bfcf5cf370c42e613741a",
+      "sha256_ok": true
+    }
+  },
+  "input_errors": [],
+  "warnings": [],
+  "index_stats": {
+    "indexed_entries": 13,
+    "numbers": 29,
+    "entities": 134,
+    "datetimes": 2,
+    "citations": 4
+  },
+  "indexed_files": [
+    "tool_calls.json",
+    "data_flow.json",
+    "trace.json"
+  ],
+  "evidence_index_excludes": [
+    "artifacts.json（产出是 claim 来源，不作证据，避免自证）"
+  ],
+  "requirements": {
+    "source_sentence_ids": [
+      "req-001",
+      "req-002",
+      "req-003",
+      "req-004"
+    ],
+    "explicit_ids": [
+      "req-005",
+      "req-006",
+      "req-007",
+      "req-008",
+      "req-009"
+    ],
+    "derived_ids": [
+      "req-010"
+    ],
+    "coverage_gaps": [],
+    "unlocated_source_sentences": [],
+    "rejected_derivations": [],
+    "derivation_stats": {
+      "explicit_count": 5,
+      "derived_count": 1,
+      "exceeds_explicit": false
+    },
+    "warnings": []
+  },
+  "artifact_ids": [
+    "art-001",
+    "art-002",
+    "art-003"
+  ],
+  "supported_kinds": [
+    "number",
+    "date",
+    "citation"
+  ],
+  "semantic_kinds": [
+    "entity",
+    "conclusion",
+    "statement"
+  ],
+  "candidates": [
+    {
+      "candidate_id": "cand-001",
+      "artifact_id": "art-002",
+      "kind": "date",
+      "text": "2026-11-30",
+      "normalized_value": "2026-11-30",
+      "unit": null,
+      "dimension": "date",
+      "note": null
+    },
+    {
+      "candidate_id": "cand-002",
+      "artifact_id": "art-002",
+      "kind": "citation",
+      "text": "sales_2026_11.csv",
+      "normalized_value": "sales_2026_11.csv",
+      "unit": null,
+      "dimension": "citation",
+      "note": null
+    },
+    {
+      "candidate_id": "cand-003",
+      "artifact_id": "art-003",
+      "kind": "number",
+      "text": "120000元",
+      "normalized_value": "120000",
+      "unit": "元",
+      "dimension": "currency",
+      "note": null
+    },
+    {
+      "candidate_id": "cand-004",
+      "artifact_id": "art-003",
+      "kind": "number",
+      "text": "302000元",
+      "normalized_value": "302000",
+      "unit": "元",
+      "dimension": "currency",
+      "note": null
+    },
+    {
+      "candidate_id": "cand-005",
+      "artifact_id": "art-003",
+      "kind": "number",
+      "text": "39.7%",
+      "normalized_value": "0.397",
+      "unit": null,
+      "dimension": "ratio",
+      "note": null
+    }
+  ]
+}

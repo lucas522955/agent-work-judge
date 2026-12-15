@@ -1,0 +1,15 @@
+{
+  "schema_version": "1.0.0",
+  "case_id": "m1-fixture",
+  "items": [
+    {
+      "id": "tr-001",
+      "seq": 1,
+      "phase": "act",
+      "summary": "读取三区销售额并求和",
+      "tool_call_ids": ["tc-001"],
+      "output_refs": ["df-001"],
+      "status": "ok"
+    }
+  ]
+}

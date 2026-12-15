@@ -1,0 +1,40 @@
+{
+  "schema_version": "1.0.0",
+  "case_id": "library-01",
+  "items": [
+    {
+      "id": "art-001",
+      "seq": 1,
+      "kind": "file_ref",
+      "content_type": "binary_ref",
+      "content": "summary.md",
+      "locator": {
+        "file_path": "summary.md"
+      },
+      "produced_by": "tc-004"
+    },
+    {
+      "id": "art-002",
+      "seq": 2,
+      "kind": "paragraph",
+      "content_type": "text",
+      "content": "统计截止日期：2026-11-30。数据来源：borrow_2026_11.csv。",
+      "locator": {
+        "file_path": "summary.md",
+        "anchor": "L1"
+      }
+    },
+    {
+      "id": "art-003",
+      "seq": 3,
+      "kind": "paragraph",
+      "content_type": "text",
+      "content": "总借阅量 1000 册；文学类 420 册；文学类占比 42%。新增读者 350 人。",
+      "locator": {
+        "file_path": "summary.md",
+        "anchor": "L5"
+      }
+    }
+  ],
+  "notes": "art-003 末句 新增读者 350 人 为注入的凭空数字，留痕无来源。"
+}

@@ -1,0 +1,99 @@
+{
+  "schema_version": "1.0.0",
+  "case_id": "clean-01",
+  "raw_text": "把附件里的 11 月销售月报整理成一个能直接打开的 xlsx，在开头写明统计截止日期，结论里写明数据来源文件名，并给出三区合计金额与华东占比。",
+  "items": [
+    {
+      "id": "req-001",
+      "kind": "source_sentence",
+      "text": "把附件里的 11 月销售月报整理成一个能直接打开的 xlsx，",
+      "span": {
+        "start": 0,
+        "end": 31
+      }
+    },
+    {
+      "id": "req-002",
+      "kind": "source_sentence",
+      "text": "在开头写明统计截止日期，",
+      "span": {
+        "start": 31,
+        "end": 43
+      }
+    },
+    {
+      "id": "req-003",
+      "kind": "source_sentence",
+      "text": "结论里写明数据来源文件名，",
+      "span": {
+        "start": 43,
+        "end": 56
+      }
+    },
+    {
+      "id": "req-004",
+      "kind": "source_sentence",
+      "text": "并给出三区合计金额与华东占比。",
+      "span": {
+        "start": 56,
+        "end": 71
+      }
+    },
+    {
+      "id": "req-005",
+      "kind": "explicit",
+      "text": "产出为一个 xlsx 文件",
+      "criticality": "core",
+      "source_evidence_ids": [
+        "req-001"
+      ]
+    },
+    {
+      "id": "req-006",
+      "kind": "explicit",
+      "text": "产出开头写明统计截止日期",
+      "criticality": "core",
+      "source_evidence_ids": [
+        "req-002"
+      ]
+    },
+    {
+      "id": "req-007",
+      "kind": "explicit",
+      "text": "结论中写明数据来源文件名",
+      "criticality": "core",
+      "source_evidence_ids": [
+        "req-003"
+      ]
+    },
+    {
+      "id": "req-008",
+      "kind": "explicit",
+      "text": "给出三区合计金额",
+      "criticality": "core",
+      "source_evidence_ids": [
+        "req-004"
+      ]
+    },
+    {
+      "id": "req-009",
+      "kind": "explicit",
+      "text": "给出华东占比",
+      "criticality": "core",
+      "source_evidence_ids": [
+        "req-004"
+      ]
+    },
+    {
+      "id": "req-010",
+      "kind": "derived",
+      "text": "xlsx 文件可被正常打开且内容非空",
+      "criticality": "core",
+      "source_evidence_ids": [
+        "req-001"
+      ],
+      "derivation": "原文要求能直接打开，必然蕴含文件格式合法且内容非空。"
+    }
+  ],
+  "notes": "clean-01 为验收用干净 case：全部关键事实可回溯，无编造、无截断、无缺文件。"
+}

@@ -1,0 +1,47 @@
+{
+  "case_id": "m1-fixture",
+  "claims": [
+    {
+      "claim_id": "clm-001",
+      "artifact_id": "art-001",
+      "text": "11 月三区合计销售额 302000 元",
+      "kind": "number",
+      "normalized_value": "302000",
+      "unit": "元",
+      "derived": true,
+      "derivation_chain": [
+        {
+          "step_index": 1,
+          "op": "sum",
+          "input_evidence_ids": [
+            "df-001"
+          ],
+          "output_value": "302000",
+          "recomputable": true
+        }
+      ]
+    }
+  ],
+  "reviewed_artifact_ids": [
+    "art-001"
+  ],
+  "semantic_findings": [
+    {
+      "rule_id": "R-REQ-01",
+      "layer": "requirement",
+      "subject_id": "req-003",
+      "claim_refs": [
+        "clm-001"
+      ],
+      "evidence_ids": [
+        "art-001",
+        "df-001"
+      ],
+      "statement": "art-001 给出了三区销售额合计，需求 req-003 已实现。"
+    }
+  ],
+  "process_review": {
+    "narrative": "M1 硬校验夹具的流程复盘占位：夹具只用于验证 validate.py 的闸门行为，不作为验收 case。"
+  },
+  "notes": "M1 负向基线夹具的 claims 归档占位，仅用于满足 self_check.claims_file 必填字段（M3 核验单第 3 节第 2 项）。"
+}

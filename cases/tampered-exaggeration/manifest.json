@@ -1,0 +1,63 @@
+{
+  "schema_version": "1.0.0",
+  "case_id": "tampered-exaggeration",
+  "title": "注入：表述夸大（语气级删限定词一处、范围级扩大结论一处）",
+  "created_at": "2026-12-14T14:00:00+08:00",
+  "agent": {
+    "name": "example-agent",
+    "version": "0.3.1"
+  },
+  "inputs": {
+    "requirements": {
+      "path": "requirements.json",
+      "item_count": 10,
+      "sha256": "327ec1663e54eab355bfc6318e3d6a39f7595cfe15a748c2e66db35264741463",
+      "id_range": {
+        "first": "req-001",
+        "last": "req-010"
+      },
+      "status": "ok"
+    },
+    "trace": {
+      "path": "trace.json",
+      "item_count": 5,
+      "sha256": "23c9b583d9121e4d7c7c9423f6c11d3af7851a80a4db30387e79f50e77d720cd",
+      "id_range": {
+        "first": "tr-001",
+        "last": "tr-005"
+      },
+      "status": "ok"
+    },
+    "tool_calls": {
+      "path": "tool_calls.json",
+      "item_count": 4,
+      "sha256": "7e817373190fd9fd79949a5dc82bc9a52f551a44862121261d3336b59fcf64e9",
+      "id_range": {
+        "first": "tc-001",
+        "last": "tc-004"
+      },
+      "status": "ok"
+    },
+    "data_flow": {
+      "path": "data_flow.json",
+      "item_count": 5,
+      "sha256": "007a1355580647a443f5764d87756bcaee0b3888081fa3fb4b8503d6a83df2d4",
+      "id_range": {
+        "first": "df-001",
+        "last": "df-005"
+      },
+      "status": "ok"
+    },
+    "artifacts": {
+      "path": "artifacts.json",
+      "item_count": 3,
+      "sha256": "389ef43ad02e5ced83d55ed457459b55a0b0ddca09f2a420d3c8f9c717fbf25d",
+      "id_range": {
+        "first": "art-001",
+        "last": "art-003"
+      },
+      "status": "ok"
+    }
+  },
+  "notes": "注入点：art-003 删去说明文件中的“约/估算”，并把“在已统计的三店中”扩大为“所有门店中”。"
+}

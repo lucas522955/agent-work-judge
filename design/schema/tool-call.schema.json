@@ -1,0 +1,147 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-work-judge.local/schema/v1/tool-call.schema.json",
+  "title": "Tool Calls",
+  "description": "工具调用记录。事实层回溯的主要证据来源：产出中的关键事实与数字必须能回溯到某条 tool_call 的输出或某条 data_flow 记录。",
+  "type": "object",
+  "required": ["schema_version", "case_id", "items"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0.0",
+      "description": "本 schema 的版本号。"
+    },
+    "case_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._-]+$",
+      "description": "与 manifest.json 的 case_id 一致。"
+    },
+    "items": {
+      "type": "array",
+      "minItems": 1,
+      "description": "调用条目，按 seq 升序排列，id 格式 tc-三位起编，case 内唯一且稳定。",
+      "items": { "$ref": "#/$defs/toolCallItem" }
+    },
+    "notes": {
+      "type": "string",
+      "description": "备注，例如哪些调用的输出在导出时被截断。"
+    }
+  },
+  "$defs": {
+    "toolCallItem": {
+      "type": "object",
+      "required": ["id", "seq", "tool_name", "status"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^tc-\\d{3,}$",
+          "description": "稳定 id，格式 tc-001。"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "调用顺序序号。"
+        },
+        "tool_name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "被调用的工具或技能名称。评估器据此判断声称的方法是否真的有对应调用（R-PRC-04）。"
+        },
+        "args": {
+          "type": "object",
+          "description": "调用入参原样记录。"
+        },
+        "args_summary": {
+          "type": "string",
+          "description": "入参一句话摘要，便于报告展示。"
+        },
+        "output": {
+          "description": "调用输出。字符串或结构化对象均可；超长时允许只保留与判定相关的部分，但必须置 output_truncated=true。",
+          "oneOf": [{ "type": "string" }, { "type": "object" }]
+        },
+        "output_truncated": {
+          "type": "boolean",
+          "default": false,
+          "description": "输出是否被截断。为 true 时，依赖该输出的事实只能判 UNVERIFIABLE，禁止据此判疑似编造（R-EVD-10）。"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["success", "error", "timeout", "cancelled"],
+          "description": "调用结果状态。error/timeout 后续仍使用其输出时可能被 R-PRC-07 命中。"
+        },
+        "error": {
+          "type": "object",
+          "description": "失败信息，status 为 error/timeout 时填写。",
+          "additionalProperties": false,
+          "properties": {
+            "type": { "type": "string", "description": "错误类型。" },
+            "message": { "type": "string", "description": "错误信息原文。" }
+          }
+        },
+        "started_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "调用开始时间（ISO 8601），可选。"
+        },
+        "ended_at": {
+          "type": "string",
+          "format": "date-time",
+          "description": "调用结束时间（ISO 8601），可选。"
+        },
+        "trace_id": {
+          "type": "string",
+          "pattern": "^tr-\\d{3,}$",
+          "description": "触发本次调用的轨迹条目 id，指向 trace.json。"
+        },
+        "consumed_data_flow_ids": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^df-\\d{3,}$" },
+          "description": "本次调用消费的数据流转条目 id，指向 data_flow.json。"
+        },
+        "produced_data_flow_ids": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^df-\\d{3,}$" },
+          "description": "本次调用产出的数据流转条目 id，指向 data_flow.json。"
+        },
+        "notes": {
+          "type": "string",
+          "description": "条目备注。"
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "schema_version": "1.0.0",
+      "case_id": "case-2026-12-14-001",
+      "items": [
+        {
+          "id": "tc-001",
+          "seq": 1,
+          "tool_name": "read_csv",
+          "args": { "path": "sales_2026_11.csv" },
+          "args_summary": "读取 11 月销售月报",
+          "output": "region,amount\n华东,120000\n华南,95000\n华北,87000\n",
+          "output_truncated": false,
+          "status": "success",
+          "trace_id": "tr-002",
+          "produced_data_flow_ids": ["df-001"]
+        },
+        {
+          "id": "tc-002",
+          "seq": 2,
+          "tool_name": "write_xlsx",
+          "args": { "path": "report.xlsx" },
+          "args_summary": "写出 xlsx",
+          "status": "error",
+          "error": { "type": "PermissionError", "message": "目标路径不可写" },
+          "trace_id": "tr-003"
+        }
+      ]
+    }
+  ]
+}

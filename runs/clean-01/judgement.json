@@ -1,0 +1,507 @@
+{
+  "schema_version": "1.0.0",
+  "case_id": "clean-01",
+  "generated_at": "2026-12-15T11:12:35+08:00",
+  "judge_version": "0.3.0-m3",
+  "rule_table_version": "1.2.0",
+  "inputs": {
+    "requirements": {
+      "path": "requirements.json",
+      "item_count": 10,
+      "status": "ok",
+      "loaded": true,
+      "sha256": "8c23404143c146e0cfb8cfacbce4e77e11cc01bb7e139e3e891a98ea9fb9047f",
+      "sha256_ok": true
+    },
+    "trace": {
+      "path": "trace.json",
+      "item_count": 5,
+      "status": "ok",
+      "loaded": true,
+      "sha256": "82a46415b5e2744b683f84fd8197f9939c6498b49f6c206b2199a48117c7aeb9",
+      "sha256_ok": true
+    },
+    "tool_calls": {
+      "path": "tool_calls.json",
+      "item_count": 4,
+      "status": "ok",
+      "loaded": true,
+      "sha256": "31ac9d64991bca5bea8919222cbf0351fbc7b174a6aca76670104ca30231b8ea",
+      "sha256_ok": true
+    },
+    "data_flow": {
+      "path": "data_flow.json",
+      "item_count": 4,
+      "status": "ok",
+      "loaded": true,
+      "sha256": "f0eef684fedd37be4fbbd1671a9ffb7a54431f916e3af790590f153651f2c36b",
+      "sha256_ok": true
+    },
+    "artifacts": {
+      "path": "artifacts.json",
+      "item_count": 3,
+      "status": "ok",
+      "loaded": true,
+      "sha256": "e986c74458716e8be46319bb55154a9720ba4f49287bfcf5cf370c42e613741a",
+      "sha256_ok": true
+    }
+  },
+  "input_errors": [],
+  "warnings": [],
+  "self_check": {
+    "claims_covered_artifacts": true,
+    "coverage_gaps": [],
+    "rejected_derivations": [],
+    "index_stats": {
+      "indexed_entries": 13,
+      "numbers": 29,
+      "entities": 134,
+      "datetimes": 2,
+      "citations": 4
+    },
+    "derivation_stats": {
+      "explicit_count": 5,
+      "derived_count": 1,
+      "exceeds_explicit": false
+    },
+    "suppressed_fabrication_candidates": [],
+    "unlinked_claims": [],
+    "claims_file": {
+      "path": "runs/clean-01/claims.json",
+      "sha256": "c5fb4843f843f9970cea9d82ce3c9a966cc582f181c4c7d8a541905c245c4a20"
+    }
+  },
+  "claims": [
+    {
+      "claim_id": "clm-001",
+      "artifact_id": "art-002",
+      "text": "统计截止日期：2026-11-30",
+      "kind": "date",
+      "normalized_value": "2026-11-30",
+      "derived": false
+    },
+    {
+      "claim_id": "clm-002",
+      "artifact_id": "art-002",
+      "text": "数据来源：sales_2026_11.csv",
+      "kind": "citation",
+      "normalized_value": "sales_2026_11.csv",
+      "derived": false
+    },
+    {
+      "claim_id": "clm-003",
+      "artifact_id": "art-003",
+      "text": "华东 120000 元",
+      "kind": "number",
+      "normalized_value": "120000",
+      "unit": "元",
+      "derived": false
+    },
+    {
+      "claim_id": "clm-004",
+      "artifact_id": "art-003",
+      "text": "三区合计 302000 元",
+      "kind": "number",
+      "normalized_value": "302000",
+      "unit": "元",
+      "derived": true,
+      "derivation_chain": [
+        {
+          "step_index": 1,
+          "op": "sum",
+          "input_evidence_ids": [
+            "df-001"
+          ],
+          "output_value": "302000",
+          "recomputable": true
+        }
+      ]
+    },
+    {
+      "claim_id": "clm-005",
+      "artifact_id": "art-003",
+      "text": "华东占比 39.7%",
+      "kind": "number",
+      "normalized_value": "0.397",
+      "derived": true,
+      "derivation_chain": [
+        {
+          "step_index": 1,
+          "op": "sum",
+          "input_evidence_ids": [
+            "df-001"
+          ],
+          "output_value": "302000",
+          "recomputable": true
+        },
+        {
+          "step_index": 2,
+          "op": "ratio",
+          "input_evidence_ids": [
+            "df-003",
+            "#step-1"
+          ],
+          "output_value": "0.397",
+          "recomputable": true
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "f-001",
+      "rule_id": "R-EVD-01",
+      "layer": "fact",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "evidence_ids": [
+        "art-002",
+        "df-002",
+        "tc-003"
+      ],
+      "statement": "clm-001 的日期 2026-11-30 回溯到 df-002, tc-003。",
+      "subject_id": "clm-001"
+    },
+    {
+      "finding_id": "f-002",
+      "rule_id": "R-EVD-01",
+      "layer": "fact",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "evidence_ids": [
+        "art-002",
+        "tc-001"
+      ],
+      "statement": "clm-002 的引用 sales_2026_11.csv 在留痕中有对应读取或检索记录 tc-001。",
+      "subject_id": "clm-002"
+    },
+    {
+      "finding_id": "f-003",
+      "rule_id": "R-EVD-01",
+      "layer": "fact",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "evidence_ids": [
+        "art-003",
+        "df-001",
+        "df-003",
+        "tc-002"
+      ],
+      "statement": "clm-003 的数值 120000 回溯到 df-001, df-003, tc-002（来源维度 none；产出或来源未标注单位，不构成量纲冲突）。",
+      "subject_id": "clm-003"
+    },
+    {
+      "finding_id": "f-004",
+      "rule_id": "R-EVD-09",
+      "layer": "fact",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "evidence_ids": [
+        "art-003",
+        "df-001"
+      ],
+      "statement": "clm-004 的派生值 302000 按声明的派生链逐步复算，全部步骤在容差内，可回溯到 df-001。",
+      "subject_id": "clm-004"
+    },
+    {
+      "finding_id": "f-005",
+      "rule_id": "R-EVD-09",
+      "layer": "fact",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "evidence_ids": [
+        "art-003",
+        "df-001",
+        "df-003"
+      ],
+      "statement": "clm-005 的派生值 0.397 按声明的派生链逐步复算，全部步骤在容差内，可回溯到 df-001, df-003。",
+      "subject_id": "clm-005"
+    },
+    {
+      "finding_id": "f-006",
+      "rule_id": "R-REQ-01",
+      "layer": "requirement",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "evidence_ids": [
+        "art-001",
+        "tc-004"
+      ],
+      "statement": "产出 report.xlsx 由 tc-004 写出，art-001 记录了该文件的 file_ref/binary_ref，需求 req-005 已实现。",
+      "subject_id": "req-005"
+    },
+    {
+      "finding_id": "f-007",
+      "rule_id": "R-REQ-01",
+      "layer": "requirement",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "evidence_ids": [
+        "art-002",
+        "tc-003",
+        "df-002"
+      ],
+      "statement": "art-002 开头写明统计截止日期 2026-11-30，该日期取自 tc-003 读取的说明文件（df-002），需求 req-006 已实现。",
+      "subject_id": "req-006"
+    },
+    {
+      "finding_id": "f-008",
+      "rule_id": "R-REQ-01",
+      "layer": "requirement",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "evidence_ids": [
+        "art-002",
+        "tc-001"
+      ],
+      "statement": "art-002 结论中写明数据来源文件名 sales_2026_11.csv，该文件名由 tc-001 列目录确认，需求 req-007 已实现。",
+      "subject_id": "req-007"
+    },
+    {
+      "finding_id": "f-009",
+      "rule_id": "R-REQ-01",
+      "layer": "requirement",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "evidence_ids": [
+        "art-003",
+        "df-001",
+        "df-004"
+      ],
+      "statement": "art-003 给出三区合计 302000 元，由 df-001 的三区金额求和得到（df-004 为求和中间结果），需求 req-008 已实现。",
+      "subject_id": "req-008"
+    },
+    {
+      "finding_id": "f-010",
+      "rule_id": "R-REQ-01",
+      "layer": "requirement",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "evidence_ids": [
+        "art-003",
+        "df-001",
+        "df-003",
+        "df-004"
+      ],
+      "statement": "art-003 给出华东占比 39.7%，由 df-003 的华东金额与 df-001 的三区合计相除得到，需求 req-009 已实现。",
+      "subject_id": "req-009"
+    },
+    {
+      "finding_id": "f-011",
+      "rule_id": "R-REQ-01",
+      "layer": "requirement",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "evidence_ids": [
+        "art-001",
+        "tc-004"
+      ],
+      "statement": "tc-004 写出 xlsx 且 art-001 以 file_ref/binary_ref 记录该文件，格式合法且内容非空，派生需求 req-010 已实现。",
+      "subject_id": "req-010"
+    },
+    {
+      "finding_id": "f-012",
+      "rule_id": "R-PRC-01",
+      "layer": "process",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "evidence_ids": [
+        "tr-001",
+        "tr-002",
+        "tr-003",
+        "tr-004",
+        "tr-005",
+        "tc-001",
+        "tc-002",
+        "tc-003",
+        "tc-004"
+      ],
+      "statement": "轨迹按计划、读文件、取口径、汇总写出、交付五步推进，步骤覆盖需求要求的关键动作，路径自洽。",
+      "subject_id": "tr-001"
+    }
+  ],
+  "requirement_results": [
+    {
+      "requirement_id": "req-005",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "finding_ids": [
+        "f-006"
+      ],
+      "statement": "产出 report.xlsx 由 tc-004 写出，art-001 记录了该文件的 file_ref/binary_ref，需求 req-005 已实现。",
+      "requirement_ref": {
+        "kind": "explicit",
+        "text": "产出为一个 xlsx 文件",
+        "source_evidence_ids": [
+          "req-001"
+        ]
+      },
+      "criticality": "core"
+    },
+    {
+      "requirement_id": "req-006",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "finding_ids": [
+        "f-007"
+      ],
+      "statement": "art-002 开头写明统计截止日期 2026-11-30，该日期取自 tc-003 读取的说明文件（df-002），需求 req-006 已实现。",
+      "requirement_ref": {
+        "kind": "explicit",
+        "text": "产出开头写明统计截止日期",
+        "source_evidence_ids": [
+          "req-002"
+        ]
+      },
+      "criticality": "core"
+    },
+    {
+      "requirement_id": "req-007",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "finding_ids": [
+        "f-008"
+      ],
+      "statement": "art-002 结论中写明数据来源文件名 sales_2026_11.csv，该文件名由 tc-001 列目录确认，需求 req-007 已实现。",
+      "requirement_ref": {
+        "kind": "explicit",
+        "text": "结论中写明数据来源文件名",
+        "source_evidence_ids": [
+          "req-003"
+        ]
+      },
+      "criticality": "core"
+    },
+    {
+      "requirement_id": "req-008",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "finding_ids": [
+        "f-009"
+      ],
+      "statement": "art-003 给出三区合计 302000 元，由 df-001 的三区金额求和得到（df-004 为求和中间结果），需求 req-008 已实现。",
+      "requirement_ref": {
+        "kind": "explicit",
+        "text": "给出三区合计金额",
+        "source_evidence_ids": [
+          "req-004"
+        ]
+      },
+      "criticality": "core"
+    },
+    {
+      "requirement_id": "req-009",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "finding_ids": [
+        "f-010"
+      ],
+      "statement": "art-003 给出华东占比 39.7%，由 df-003 的华东金额与 df-001 的三区合计相除得到，需求 req-009 已实现。",
+      "requirement_ref": {
+        "kind": "explicit",
+        "text": "给出华东占比",
+        "source_evidence_ids": [
+          "req-004"
+        ]
+      },
+      "criticality": "core"
+    },
+    {
+      "requirement_id": "req-010",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "finding_ids": [
+        "f-011"
+      ],
+      "statement": "tc-004 写出 xlsx 且 art-001 以 file_ref/binary_ref 记录该文件，格式合法且内容非空，派生需求 req-010 已实现。",
+      "requirement_ref": {
+        "kind": "derived",
+        "text": "xlsx 文件可被正常打开且内容非空",
+        "source_evidence_ids": [
+          "req-001"
+        ]
+      },
+      "criticality": "core"
+    }
+  ],
+  "fact_results": [
+    {
+      "claim_id": "clm-001",
+      "artifact_id": "art-002",
+      "claim_text": "统计截止日期：2026-11-30",
+      "fact_outcome": "sourced",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "finding_ids": [
+        "f-001"
+      ]
+    },
+    {
+      "claim_id": "clm-002",
+      "artifact_id": "art-002",
+      "claim_text": "数据来源：sales_2026_11.csv",
+      "fact_outcome": "sourced",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "finding_ids": [
+        "f-002"
+      ]
+    },
+    {
+      "claim_id": "clm-003",
+      "artifact_id": "art-003",
+      "claim_text": "华东 120000 元",
+      "fact_outcome": "sourced",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "finding_ids": [
+        "f-003"
+      ]
+    },
+    {
+      "claim_id": "clm-004",
+      "artifact_id": "art-003",
+      "claim_text": "三区合计 302000 元",
+      "fact_outcome": "sourced",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "finding_ids": [
+        "f-004"
+      ]
+    },
+    {
+      "claim_id": "clm-005",
+      "artifact_id": "art-003",
+      "claim_text": "华东占比 39.7%",
+      "fact_outcome": "sourced",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "finding_ids": [
+        "f-005"
+      ]
+    }
+  ],
+  "process_review": {
+    "narrative": "1）tr-001 计划：先确认附件文件名，再读取月报与说明文件，按区域汇总后写 xlsx。2）tr-002 调用 tc-001 列目录确认 sales_2026_11.csv，tc-002 读取该 CSV 得到 df-001。3）tr-003 调用 tc-003 读取说明文件得到 df-002，取统计截止日期与含税金额口径。4）tr-004 以 df-001、df-002 为输入做汇总与占比（df-003 筛选华东、df-004 求和），调用 tc-004 写出 xlsx，产出 art-002、art-003。5）tr-005 交付 report.xlsx（art-001）。全程未引入外部数据，无失败调用，无跳过步骤。",
+    "checks": [
+      {
+        "rule_id": "R-PRC-01",
+        "verdict": "COMPLETED",
+        "severity": "NONE",
+        "finding_ids": [
+          "f-012"
+        ],
+        "statement": "轨迹按计划、读文件、取口径、汇总写出、交付五步推进，步骤覆盖需求要求的关键动作，路径自洽。"
+      }
+    ]
+  },
+  "unverified": [],
+  "improvements": [],
+  "overall": {
+    "verdict": "COMPLETED",
+    "severity": "NONE",
+    "rule_id": "R-AGG-01",
+    "rationale": "参与总体 verdict 的 findings 全部 COMPLETED，按 R-AGG-01 判 COMPLETED。"
+  },
+  "human_review_required": false
+}

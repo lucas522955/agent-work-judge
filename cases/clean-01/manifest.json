@@ -1,0 +1,63 @@
+{
+  "schema_version": "1.0.0",
+  "case_id": "clean-01",
+  "title": "把 11 月销售月报整理成 xlsx 并给出合计与华东占比",
+  "created_at": "2026-12-14T10:00:00+08:00",
+  "agent": {
+    "name": "example-agent",
+    "version": "0.3.1"
+  },
+  "inputs": {
+    "requirements": {
+      "path": "requirements.json",
+      "item_count": 10,
+      "sha256": "8c23404143c146e0cfb8cfacbce4e77e11cc01bb7e139e3e891a98ea9fb9047f",
+      "id_range": {
+        "first": "req-001",
+        "last": "req-010"
+      },
+      "status": "ok"
+    },
+    "trace": {
+      "path": "trace.json",
+      "item_count": 5,
+      "sha256": "82a46415b5e2744b683f84fd8197f9939c6498b49f6c206b2199a48117c7aeb9",
+      "id_range": {
+        "first": "tr-001",
+        "last": "tr-005"
+      },
+      "status": "ok"
+    },
+    "tool_calls": {
+      "path": "tool_calls.json",
+      "item_count": 4,
+      "sha256": "31ac9d64991bca5bea8919222cbf0351fbc7b174a6aca76670104ca30231b8ea",
+      "id_range": {
+        "first": "tc-001",
+        "last": "tc-004"
+      },
+      "status": "ok"
+    },
+    "data_flow": {
+      "path": "data_flow.json",
+      "item_count": 4,
+      "sha256": "f0eef684fedd37be4fbbd1671a9ffb7a54431f916e3af790590f153651f2c36b",
+      "id_range": {
+        "first": "df-001",
+        "last": "df-004"
+      },
+      "status": "ok"
+    },
+    "artifacts": {
+      "path": "artifacts.json",
+      "item_count": 3,
+      "sha256": "e986c74458716e8be46319bb55154a9720ba4f49287bfcf5cf370c42e613741a",
+      "id_range": {
+        "first": "art-001",
+        "last": "art-003"
+      },
+      "status": "ok"
+    }
+  },
+  "notes": "clean-01 为验收用干净 case：五个输入齐全，sha256 已声明，无截断。"
+}

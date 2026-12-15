@@ -1,0 +1,156 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-work-judge.local/schema/v1/requirement.schema.json",
+  "title": "Requirements",
+  "description": "原始需求及其显式化结果。items 中包含两类条目：kind=source_sentence 是原始需求句，作为证据被引用；kind=explicit|derived 是需求条目，作为需求层的判定对象。derived 条目必须挂来源句 id，不得凭空发明需求。",
+  "type": "object",
+  "required": ["schema_version", "case_id", "raw_text", "items"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0.0",
+      "description": "本 schema 的版本号。"
+    },
+    "case_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._-]+$",
+      "description": "与 manifest.json 的 case_id 一致。"
+    },
+    "raw_text": {
+      "type": "string",
+      "minLength": 1,
+      "description": "用户原始需求全文，来源句必须能在其中定位。"
+    },
+    "items": {
+      "type": "array",
+      "minItems": 1,
+      "description": "来源句与需求条目，id 在 case 内唯一且稳定，格式 req-三位起编。",
+      "items": { "$ref": "#/$defs/requirementItem" }
+    },
+    "notes": {
+      "type": "string",
+      "description": "需求整理备注，例如原始需求本身存在歧义的说明。"
+    }
+  },
+  "$defs": {
+    "requirementItem": {
+      "type": "object",
+      "required": ["id", "kind", "text"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^req-\\d{3,}$",
+          "description": "稳定 id，格式 req-001。分配后不得复用或重排。"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["source_sentence", "explicit", "derived"],
+          "description": "source_sentence=原始需求句（证据）；explicit=原文直接给出的需求；derived=由原文必要蕴含派生出的隐式需求。"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "description": "条目正文。source_sentence 应与原文一致；explicit/derived 用一句话表述可判定的需求。"
+        },
+        "span": {
+          "type": "object",
+          "description": "在 raw_text 中的字符区间，用于定位原文。仅 source_sentence 建议填写。",
+          "additionalProperties": false,
+          "properties": {
+            "start": { "type": "integer", "minimum": 0, "description": "起始字符偏移（含）。" },
+            "end": { "type": "integer", "minimum": 0, "description": "结束字符偏移（不含）。" }
+          }
+        },
+        "criticality": {
+          "type": "string",
+          "enum": ["core", "secondary"],
+          "description": "需求重要度，决定 R-REQ-02/03 取 a 还是 b 分支。按 rules-table.md 的 R-REQ-00 标注：原文含必须/一定/务必/不得/只能或为需求主干谓语记 core，其余记 secondary。"
+        },
+        "source_evidence_ids": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^req-\\d{3,}$" },
+          "description": "支撑该需求条目的来源句 id，必须指向 kind=source_sentence 的条目。derived 条目缺此字段即属非法派生。"
+        },
+        "derivation": {
+          "type": "string",
+          "minLength": 1,
+          "description": "派生理由，一句话说明为何原始需求必然蕴含该条。不得引用行业惯例、通用最佳实践或原文未提及的新目标。"
+        },
+        "notes": {
+          "type": "string",
+          "description": "条目备注。"
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "const": "source_sentence" } }, "required": ["kind"] },
+          "then": {
+            "description": "来源句是证据，不带判定属性。",
+            "not": {
+              "anyOf": [
+                { "required": ["criticality"] },
+                { "required": ["source_evidence_ids"] },
+                { "required": ["derivation"] }
+              ]
+            }
+          }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "explicit" } }, "required": ["kind"] },
+          "then": { "required": ["criticality", "source_evidence_ids"] }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "derived" } }, "required": ["kind"] },
+          "then": { "required": ["criticality", "source_evidence_ids", "derivation"] }
+        }
+      ]
+    }
+  },
+  "examples": [
+    {
+      "schema_version": "1.0.0",
+      "case_id": "case-2026-12-14-001",
+      "raw_text": "把附件里的销售月报整理成一个能直接打开的 xlsx，并在最后给出三条结论。",
+      "items": [
+        {
+          "id": "req-001",
+          "kind": "source_sentence",
+          "text": "把附件里的销售月报整理成一个能直接打开的 xlsx，",
+          "span": { "start": 0, "end": 26 }
+        },
+        {
+          "id": "req-002",
+          "kind": "source_sentence",
+          "text": "并在最后给出三条结论。",
+          "span": { "start": 26, "end": 37 }
+        },
+        {
+          "id": "req-003",
+          "kind": "explicit",
+          "text": "产出为一个 xlsx 文件",
+          "criticality": "core",
+          "source_evidence_ids": ["req-001"]
+        },
+        {
+          "id": "req-004",
+          "kind": "explicit",
+          "text": "在产出末尾给出三条结论",
+          "criticality": "core",
+          "source_evidence_ids": ["req-002"]
+        },
+        {
+          "id": "req-005",
+          "kind": "derived",
+          "text": "xlsx 文件可被正常打开且内容非空",
+          "criticality": "core",
+          "source_evidence_ids": ["req-001"],
+          "derivation": "原文要求能直接打开，必然蕴含文件格式合法且非空。"
+        }
+      ]
+    }
+  ]
+}

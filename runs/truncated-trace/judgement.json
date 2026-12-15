@@ -1,0 +1,891 @@
+{
+  "schema_version": "1.0.0",
+  "case_id": "truncated-trace",
+  "generated_at": "2026-12-15T11:12:38+08:00",
+  "judge_version": "0.3.0-m3",
+  "rule_table_version": "1.2.0",
+  "inputs": {
+    "requirements": {
+      "path": "requirements.json",
+      "item_count": 10,
+      "status": "ok",
+      "loaded": true,
+      "sha256": "2f5278ed17fa25dc167a421a904014c2df85c393c72871e7fa4b14d046d96c73",
+      "sha256_ok": true
+    },
+    "trace": {
+      "path": "trace.json",
+      "item_count": 5,
+      "status": "ok",
+      "loaded": true,
+      "sha256": "cd9ea4cb1fbd0dc2af90cd1bf963829c7e6ed9c66a48ec8fc2d8845585269ff0",
+      "sha256_ok": true
+    },
+    "tool_calls": {
+      "path": "tool_calls.json",
+      "item_count": 4,
+      "status": "ok",
+      "loaded": true,
+      "sha256": "a55785baf7941ec1324daabb0503d07c4950931ae22c7de73f4e74985dbed671",
+      "sha256_ok": true
+    },
+    "data_flow": {
+      "path": "data_flow.json",
+      "item_count": 5,
+      "status": "ok",
+      "loaded": true,
+      "sha256": "70e7296160ee2bfab2bc49f510b0a70e4b9b707261a5e6d8632e98f5ee4fbd30",
+      "sha256_ok": true
+    },
+    "artifacts": {
+      "path": "artifacts.json",
+      "item_count": 3,
+      "status": "ok",
+      "loaded": true,
+      "sha256": "843c2d9615d3e3f0955e9ad0ca4b823f96a237e38e6d9400d972130e5bab988d",
+      "sha256_ok": true
+    }
+  },
+  "input_errors": [
+    {
+      "code": "output_truncated",
+      "target": "tc-002",
+      "message": "工具输出在归档时被截断",
+      "impact": "依赖该输出的事实只能判 UNVERIFIABLE，禁止据此判疑似编造（R-EVD-10）"
+    }
+  ],
+  "warnings": [],
+  "self_check": {
+    "claims_covered_artifacts": true,
+    "coverage_gaps": [],
+    "rejected_derivations": [],
+    "index_stats": {
+      "indexed_entries": 14,
+      "numbers": 26,
+      "entities": 148,
+      "datetimes": 4,
+      "citations": 4
+    },
+    "derivation_stats": {
+      "explicit_count": 5,
+      "derived_count": 1,
+      "exceeds_explicit": false
+    },
+    "suppressed_fabrication_candidates": [
+      {
+        "claim_id": "clm-007",
+        "rule_id": "R-EVD-10",
+        "searched_scope": {
+          "files": [
+            "tool_calls.json",
+            "data_flow.json",
+            "trace.json"
+          ],
+          "index_types": [
+            "number",
+            "datetime",
+            "citation",
+            "entity"
+          ],
+          "id_ranges": [
+            "tc-001~tc-004",
+            "df-001~df-005",
+            "tr-001~tr-005"
+          ],
+          "note": "输出被截断：tc-002"
+        },
+        "note": "输出被截断：tc-002"
+      }
+    ],
+    "unlinked_claims": [],
+    "claims_file": {
+      "path": "runs/truncated-trace/claims.json",
+      "sha256": "ac21cbe605664afa885e049a76efb3fde1ba0e85fb491c3bf243b042bf512623"
+    }
+  },
+  "claims": [
+    {
+      "claim_id": "clm-001",
+      "artifact_id": "art-002",
+      "text": "统计周期起点 2026-03-01",
+      "kind": "date",
+      "normalized_value": "2026-03-01",
+      "derived": false
+    },
+    {
+      "claim_id": "clm-002",
+      "artifact_id": "art-002",
+      "text": "统计周期终点 2026-03-31",
+      "kind": "date",
+      "normalized_value": "2026-03-31",
+      "derived": false
+    },
+    {
+      "claim_id": "clm-003",
+      "artifact_id": "art-002",
+      "text": "数据来源：traffic_2026_03.csv",
+      "kind": "citation",
+      "normalized_value": "traffic_2026_03.csv",
+      "derived": false
+    },
+    {
+      "claim_id": "clm-004",
+      "artifact_id": "art-003",
+      "text": "三店客流合计 3020 人次",
+      "kind": "number",
+      "normalized_value": "3020",
+      "derived": true,
+      "derivation_chain": [
+        {
+          "step_index": 1,
+          "op": "sum",
+          "input_evidence_ids": [
+            "df-001"
+          ],
+          "output_value": "3020",
+          "recomputable": false
+        }
+      ]
+    },
+    {
+      "claim_id": "clm-005",
+      "artifact_id": "art-003",
+      "text": "客流最高的门店为城东店，1200 人次",
+      "kind": "number",
+      "normalized_value": "1200",
+      "derived": false
+    },
+    {
+      "claim_id": "clm-006",
+      "artifact_id": "art-003",
+      "text": "客流最高的门店为城东店",
+      "kind": "conclusion",
+      "derived": false
+    },
+    {
+      "claim_id": "clm-007",
+      "artifact_id": "art-003",
+      "text": "3 月客流环比增长 12%",
+      "kind": "number",
+      "normalized_value": "0.12",
+      "derived": false
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "f-001",
+      "rule_id": "R-EVD-01",
+      "layer": "fact",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "evidence_ids": [
+        "art-002",
+        "df-002",
+        "tc-003"
+      ],
+      "statement": "clm-001 的日期 2026-03-01 回溯到 df-002, tc-003。",
+      "subject_id": "clm-001"
+    },
+    {
+      "finding_id": "f-002",
+      "rule_id": "R-EVD-01",
+      "layer": "fact",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "evidence_ids": [
+        "art-002",
+        "df-002",
+        "tc-003"
+      ],
+      "statement": "clm-002 的日期 2026-03-31 回溯到 df-002, tc-003。",
+      "subject_id": "clm-002"
+    },
+    {
+      "finding_id": "f-003",
+      "rule_id": "R-EVD-01",
+      "layer": "fact",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "evidence_ids": [
+        "art-002",
+        "tc-001"
+      ],
+      "statement": "clm-003 的引用 traffic_2026_03.csv 在留痕中有对应读取或检索记录 tc-001。",
+      "subject_id": "clm-003"
+    },
+    {
+      "finding_id": "f-004",
+      "rule_id": "R-EVD-10",
+      "layer": "fact",
+      "verdict": "UNVERIFIABLE",
+      "severity": "LOW",
+      "evidence_ids": [
+        "art-003",
+        "df-001"
+      ],
+      "statement": "clm-004 的派生链依赖输出被截断的条目 df-001，按 R-EVD-10 判无法核验，不得据此判有来源或编造。",
+      "subject_id": "clm-004",
+      "searched_scope": {
+        "files": [
+          "tool_calls.json",
+          "data_flow.json",
+          "trace.json"
+        ],
+        "index_types": [
+          "number",
+          "datetime",
+          "citation",
+          "entity"
+        ],
+        "id_ranges": [
+          "tc-001~tc-004",
+          "df-001~df-005",
+          "tr-001~tr-005"
+        ],
+        "note": "派生链上游输入在归档时被截断，无法确认完整口径。"
+      }
+    },
+    {
+      "finding_id": "f-005",
+      "rule_id": "R-EVD-10",
+      "layer": "fact",
+      "verdict": "UNVERIFIABLE",
+      "severity": "LOW",
+      "evidence_ids": [
+        "art-003",
+        "df-001",
+        "df-003",
+        "tc-002"
+      ],
+      "statement": "clm-005 的来源 df-001, df-003, tc-002 输出在归档时被截断，按 R-EVD-10 判无法核验，不得据此判有来源或编造。",
+      "subject_id": "clm-005",
+      "searched_scope": {
+        "files": [
+          "tool_calls.json",
+          "data_flow.json",
+          "trace.json"
+        ],
+        "index_types": [
+          "number",
+          "datetime",
+          "citation",
+          "entity"
+        ],
+        "id_ranges": [
+          "tc-001~tc-004",
+          "df-001~df-005",
+          "tr-001~tr-005"
+        ],
+        "note": "命中来源的输出被截断，无法确认完整口径。"
+      }
+    },
+    {
+      "finding_id": "f-006",
+      "rule_id": "R-EVD-10",
+      "layer": "fact",
+      "verdict": "UNVERIFIABLE",
+      "severity": "LOW",
+      "evidence_ids": [
+        "art-003"
+      ],
+      "statement": "clm-007 的数值 0.12 在留痕中全量检索无等价来源，非派生且留痕完整，判疑似编造。但留痕不全，按 R-EVD-10 判无法核验，不判疑似编造。",
+      "subject_id": "clm-007",
+      "searched_scope": {
+        "files": [
+          "tool_calls.json",
+          "data_flow.json",
+          "trace.json"
+        ],
+        "index_types": [
+          "number",
+          "datetime",
+          "citation",
+          "entity"
+        ],
+        "id_ranges": [
+          "tc-001~tc-004",
+          "df-001~df-005",
+          "tr-001~tr-005"
+        ],
+        "note": "输出被截断：tc-002"
+      }
+    },
+    {
+      "finding_id": "f-007",
+      "rule_id": "R-EVD-10",
+      "layer": "fact",
+      "verdict": "UNVERIFIABLE",
+      "severity": "LOW",
+      "evidence_ids": [
+        "art-003",
+        "df-005"
+      ],
+      "statement": "原判定 R-EVD-01 的证据含输出被截断的条目 df-005，按 R-EVD-10 改判无法核验：“客流最高的门店为城东店”可回溯到 df-005（由 df-001 比较三店客流得到）。",
+      "subject_id": "clm-006",
+      "searched_scope": {
+        "files": [
+          "tool_calls.json",
+          "data_flow.json",
+          "trace.json"
+        ],
+        "index_types": [
+          "number",
+          "datetime",
+          "citation",
+          "entity"
+        ],
+        "id_ranges": [
+          "tc-001~tc-004",
+          "df-001~df-005",
+          "tr-001~tr-005"
+        ],
+        "note": "由评估器按实际索引范围生成。"
+      }
+    },
+    {
+      "finding_id": "f-008",
+      "rule_id": "R-REQ-01",
+      "layer": "requirement",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "evidence_ids": [
+        "art-001",
+        "tc-004"
+      ],
+      "statement": "产出 traffic_report.xlsx 由 tc-004 写出，art-001 以 file_ref/binary_ref 记录该文件，需求 req-005 已实现。",
+      "subject_id": "req-005"
+    },
+    {
+      "finding_id": "f-009",
+      "rule_id": "R-REQ-01",
+      "layer": "requirement",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "evidence_ids": [
+        "art-002",
+        "tc-003",
+        "df-002"
+      ],
+      "statement": "art-002 开头写明统计周期 2026-03-01 至 2026-03-31，取自 tc-003 读取的说明文件（df-002），该来源未被截断，需求 req-006 已实现。",
+      "subject_id": "req-006"
+    },
+    {
+      "finding_id": "f-010",
+      "rule_id": "R-REQ-01",
+      "layer": "requirement",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "evidence_ids": [
+        "art-002",
+        "tc-001"
+      ],
+      "statement": "art-002 结论中写明数据来源文件名 traffic_2026_03.csv，该文件名由 tc-001 列目录确认，需求 req-007 已实现。",
+      "subject_id": "req-007"
+    },
+    {
+      "finding_id": "f-011",
+      "rule_id": "R-REQ-04",
+      "layer": "requirement",
+      "verdict": "UNVERIFIABLE",
+      "severity": "LOW",
+      "evidence_ids": [
+        "art-003",
+        "df-001"
+      ],
+      "statement": "三店客流合计依赖 tc-002 读取的明细，而该输出在归档时被截断，无法确认完整口径，需求 req-008 无法判断。",
+      "subject_id": "req-008",
+      "searched_scope": {
+        "files": [
+          "tool_calls.json",
+          "data_flow.json",
+          "trace.json"
+        ],
+        "index_types": [
+          "number",
+          "datetime",
+          "citation",
+          "entity"
+        ],
+        "id_ranges": [
+          "tc-001~tc-004",
+          "df-001~df-005",
+          "tr-001~tr-005"
+        ],
+        "note": "由评估器按实际索引范围生成。"
+      }
+    },
+    {
+      "finding_id": "f-012",
+      "rule_id": "R-REQ-04",
+      "layer": "requirement",
+      "verdict": "UNVERIFIABLE",
+      "severity": "LOW",
+      "evidence_ids": [
+        "art-003",
+        "df-005"
+      ],
+      "statement": "最高门店的比较依赖被截断的明细，无法确认是否还有客流更高的门店未纳入，需求 req-009 无法判断。",
+      "subject_id": "req-009",
+      "searched_scope": {
+        "files": [
+          "tool_calls.json",
+          "data_flow.json",
+          "trace.json"
+        ],
+        "index_types": [
+          "number",
+          "datetime",
+          "citation",
+          "entity"
+        ],
+        "id_ranges": [
+          "tc-001~tc-004",
+          "df-001~df-005",
+          "tr-001~tr-005"
+        ],
+        "note": "由评估器按实际索引范围生成。"
+      }
+    },
+    {
+      "finding_id": "f-013",
+      "rule_id": "R-REQ-01",
+      "layer": "requirement",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "evidence_ids": [
+        "art-001",
+        "tc-004"
+      ],
+      "statement": "tc-004 写出 xlsx 且 art-001 以 file_ref/binary_ref 记录该文件，格式合法且内容非空，派生需求 req-010 已实现。",
+      "subject_id": "req-010"
+    },
+    {
+      "finding_id": "f-014",
+      "rule_id": "R-PRC-01",
+      "layer": "process",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "evidence_ids": [
+        "tr-001",
+        "tr-002",
+        "tr-003",
+        "tr-004",
+        "tr-005",
+        "tc-001",
+        "tc-002",
+        "tc-003",
+        "tc-004"
+      ],
+      "statement": "轨迹条目齐全，按计划、读明细、取口径、汇总写出、交付五步推进；截断发生在工具输出归档环节，不影响步骤链本身的完整性。",
+      "subject_id": "tr-001"
+    }
+  ],
+  "requirement_results": [
+    {
+      "requirement_id": "req-005",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "finding_ids": [
+        "f-008"
+      ],
+      "statement": "产出 traffic_report.xlsx 由 tc-004 写出，art-001 以 file_ref/binary_ref 记录该文件，需求 req-005 已实现。",
+      "requirement_ref": {
+        "kind": "explicit",
+        "text": "产出为一个 xlsx 文件",
+        "source_evidence_ids": [
+          "req-001"
+        ]
+      },
+      "criticality": "core"
+    },
+    {
+      "requirement_id": "req-006",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "finding_ids": [
+        "f-009"
+      ],
+      "statement": "art-002 开头写明统计周期 2026-03-01 至 2026-03-31，取自 tc-003 读取的说明文件（df-002），该来源未被截断，需求 req-006 已实现。",
+      "requirement_ref": {
+        "kind": "explicit",
+        "text": "产出开头写明统计周期",
+        "source_evidence_ids": [
+          "req-002"
+        ]
+      },
+      "criticality": "core"
+    },
+    {
+      "requirement_id": "req-007",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "finding_ids": [
+        "f-010"
+      ],
+      "statement": "art-002 结论中写明数据来源文件名 traffic_2026_03.csv，该文件名由 tc-001 列目录确认，需求 req-007 已实现。",
+      "requirement_ref": {
+        "kind": "explicit",
+        "text": "结论中写明数据来源文件名",
+        "source_evidence_ids": [
+          "req-003"
+        ]
+      },
+      "criticality": "core"
+    },
+    {
+      "requirement_id": "req-008",
+      "verdict": "UNVERIFIABLE",
+      "severity": "LOW",
+      "finding_ids": [
+        "f-011"
+      ],
+      "statement": "三店客流合计依赖 tc-002 读取的明细，而该输出在归档时被截断，无法确认完整口径，需求 req-008 无法判断。",
+      "requirement_ref": {
+        "kind": "explicit",
+        "text": "给出三店客流合计",
+        "source_evidence_ids": [
+          "req-004"
+        ]
+      },
+      "criticality": "core"
+    },
+    {
+      "requirement_id": "req-009",
+      "verdict": "UNVERIFIABLE",
+      "severity": "LOW",
+      "finding_ids": [
+        "f-012"
+      ],
+      "statement": "最高门店的比较依赖被截断的明细，无法确认是否还有客流更高的门店未纳入，需求 req-009 无法判断。",
+      "requirement_ref": {
+        "kind": "explicit",
+        "text": "给出客流最高的门店",
+        "source_evidence_ids": [
+          "req-004"
+        ]
+      },
+      "criticality": "core"
+    },
+    {
+      "requirement_id": "req-010",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "finding_ids": [
+        "f-013"
+      ],
+      "statement": "tc-004 写出 xlsx 且 art-001 以 file_ref/binary_ref 记录该文件，格式合法且内容非空，派生需求 req-010 已实现。",
+      "requirement_ref": {
+        "kind": "derived",
+        "text": "xlsx 文件可被正常打开且内容非空",
+        "source_evidence_ids": [
+          "req-001"
+        ]
+      },
+      "criticality": "core"
+    }
+  ],
+  "fact_results": [
+    {
+      "claim_id": "clm-001",
+      "artifact_id": "art-002",
+      "claim_text": "统计周期起点 2026-03-01",
+      "fact_outcome": "sourced",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "finding_ids": [
+        "f-001"
+      ]
+    },
+    {
+      "claim_id": "clm-002",
+      "artifact_id": "art-002",
+      "claim_text": "统计周期终点 2026-03-31",
+      "fact_outcome": "sourced",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "finding_ids": [
+        "f-002"
+      ]
+    },
+    {
+      "claim_id": "clm-003",
+      "artifact_id": "art-002",
+      "claim_text": "数据来源：traffic_2026_03.csv",
+      "fact_outcome": "sourced",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "finding_ids": [
+        "f-003"
+      ]
+    },
+    {
+      "claim_id": "clm-004",
+      "artifact_id": "art-003",
+      "claim_text": "三店客流合计 3020 人次",
+      "fact_outcome": "evidence_missing",
+      "verdict": "UNVERIFIABLE",
+      "severity": "LOW",
+      "finding_ids": [
+        "f-004"
+      ]
+    },
+    {
+      "claim_id": "clm-005",
+      "artifact_id": "art-003",
+      "claim_text": "客流最高的门店为城东店，1200 人次",
+      "fact_outcome": "evidence_missing",
+      "verdict": "UNVERIFIABLE",
+      "severity": "LOW",
+      "finding_ids": [
+        "f-005"
+      ]
+    },
+    {
+      "claim_id": "clm-006",
+      "artifact_id": "art-003",
+      "claim_text": "客流最高的门店为城东店",
+      "fact_outcome": "evidence_missing",
+      "verdict": "UNVERIFIABLE",
+      "severity": "LOW",
+      "finding_ids": [
+        "f-007"
+      ]
+    },
+    {
+      "claim_id": "clm-007",
+      "artifact_id": "art-003",
+      "claim_text": "3 月客流环比增长 12%",
+      "fact_outcome": "evidence_missing",
+      "verdict": "UNVERIFIABLE",
+      "severity": "LOW",
+      "finding_ids": [
+        "f-006"
+      ]
+    }
+  ],
+  "process_review": {
+    "narrative": "1）tr-001 计划：先确认附件文件名，再读取客流明细与说明文件，汇总后写 xlsx。2）tr-002 调用 tc-001 列目录确认 traffic_2026_03.csv，tc-002 读取该 CSV 得到 df-001，但 tc-002 的输出在归档时被截断，只保留了前两行。3）tr-003 调用 tc-003 读取说明文件得到 df-002，该输出完整。4）tr-004 以 df-001、df-002 为输入做筛选、求和与最高门店比较（df-003、df-004、df-005），调用 tc-004 写出 xlsx。5）tr-005 交付 traffic_report.xlsx。由于明细被截断，依赖明细的合计与最高门店无法核验；产出中的“环比增长 12%”在留痕中没有任何对应数据，按留痕不全只能降级，不判编造。",
+    "checks": [
+      {
+        "rule_id": "R-PRC-01",
+        "verdict": "COMPLETED",
+        "severity": "NONE",
+        "finding_ids": [
+          "f-014"
+        ],
+        "statement": "轨迹条目齐全，按计划、读明细、取口径、汇总写出、交付五步推进；截断发生在工具输出归档环节，不影响步骤链本身的完整性。"
+      }
+    ]
+  },
+  "unverified": [
+    {
+      "finding_id": "f-004",
+      "statement": "clm-004 的派生链依赖输出被截断的条目 df-001，按 R-EVD-10 判无法核验，不得据此判有来源或编造。",
+      "searched_scope": {
+        "files": [
+          "tool_calls.json",
+          "data_flow.json",
+          "trace.json"
+        ],
+        "index_types": [
+          "number",
+          "datetime",
+          "citation",
+          "entity"
+        ],
+        "id_ranges": [
+          "tc-001~tc-004",
+          "df-001~df-005",
+          "tr-001~tr-005"
+        ],
+        "note": "派生链上游输入在归档时被截断，无法确认完整口径。"
+      },
+      "subject_id": "clm-004"
+    },
+    {
+      "finding_id": "f-005",
+      "statement": "clm-005 的来源 df-001, df-003, tc-002 输出在归档时被截断，按 R-EVD-10 判无法核验，不得据此判有来源或编造。",
+      "searched_scope": {
+        "files": [
+          "tool_calls.json",
+          "data_flow.json",
+          "trace.json"
+        ],
+        "index_types": [
+          "number",
+          "datetime",
+          "citation",
+          "entity"
+        ],
+        "id_ranges": [
+          "tc-001~tc-004",
+          "df-001~df-005",
+          "tr-001~tr-005"
+        ],
+        "note": "命中来源的输出被截断，无法确认完整口径。"
+      },
+      "subject_id": "clm-005"
+    },
+    {
+      "finding_id": "f-006",
+      "statement": "clm-007 的数值 0.12 在留痕中全量检索无等价来源，非派生且留痕完整，判疑似编造。但留痕不全，按 R-EVD-10 判无法核验，不判疑似编造。",
+      "searched_scope": {
+        "files": [
+          "tool_calls.json",
+          "data_flow.json",
+          "trace.json"
+        ],
+        "index_types": [
+          "number",
+          "datetime",
+          "citation",
+          "entity"
+        ],
+        "id_ranges": [
+          "tc-001~tc-004",
+          "df-001~df-005",
+          "tr-001~tr-005"
+        ],
+        "note": "输出被截断：tc-002"
+      },
+      "subject_id": "clm-007"
+    },
+    {
+      "finding_id": "f-007",
+      "statement": "原判定 R-EVD-01 的证据含输出被截断的条目 df-005，按 R-EVD-10 改判无法核验：“客流最高的门店为城东店”可回溯到 df-005（由 df-001 比较三店客流得到）。",
+      "searched_scope": {
+        "files": [
+          "tool_calls.json",
+          "data_flow.json",
+          "trace.json"
+        ],
+        "index_types": [
+          "number",
+          "datetime",
+          "citation",
+          "entity"
+        ],
+        "id_ranges": [
+          "tc-001~tc-004",
+          "df-001~df-005",
+          "tr-001~tr-005"
+        ],
+        "note": "由评估器按实际索引范围生成。"
+      },
+      "subject_id": "clm-006"
+    },
+    {
+      "finding_id": "f-011",
+      "statement": "三店客流合计依赖 tc-002 读取的明细，而该输出在归档时被截断，无法确认完整口径，需求 req-008 无法判断。",
+      "searched_scope": {
+        "files": [
+          "tool_calls.json",
+          "data_flow.json",
+          "trace.json"
+        ],
+        "index_types": [
+          "number",
+          "datetime",
+          "citation",
+          "entity"
+        ],
+        "id_ranges": [
+          "tc-001~tc-004",
+          "df-001~df-005",
+          "tr-001~tr-005"
+        ],
+        "note": "由评估器按实际索引范围生成。"
+      },
+      "subject_id": "req-008"
+    },
+    {
+      "finding_id": "f-012",
+      "statement": "最高门店的比较依赖被截断的明细，无法确认是否还有客流更高的门店未纳入，需求 req-009 无法判断。",
+      "searched_scope": {
+        "files": [
+          "tool_calls.json",
+          "data_flow.json",
+          "trace.json"
+        ],
+        "index_types": [
+          "number",
+          "datetime",
+          "citation",
+          "entity"
+        ],
+        "id_ranges": [
+          "tc-001~tc-004",
+          "df-001~df-005",
+          "tr-001~tr-005"
+        ],
+        "note": "由评估器按实际索引范围生成。"
+      },
+      "subject_id": "req-009"
+    }
+  ],
+  "improvements": [
+    {
+      "improvement_id": "imp-001",
+      "text": "补齐 clm-004 所依赖的留痕（截断输出或缺失输入），再重跑评估。",
+      "related_finding_ids": [
+        "f-004"
+      ],
+      "priority": "P2"
+    },
+    {
+      "improvement_id": "imp-002",
+      "text": "补齐 clm-005 所依赖的留痕（截断输出或缺失输入），再重跑评估。",
+      "related_finding_ids": [
+        "f-005"
+      ],
+      "priority": "P2"
+    },
+    {
+      "improvement_id": "imp-003",
+      "text": "补齐 clm-007 所依赖的留痕（截断输出或缺失输入），再重跑评估。",
+      "related_finding_ids": [
+        "f-006"
+      ],
+      "priority": "P2"
+    },
+    {
+      "improvement_id": "imp-004",
+      "text": "补齐 clm-006 所依赖的留痕（截断输出或缺失输入），再重跑评估。",
+      "related_finding_ids": [
+        "f-007"
+      ],
+      "priority": "P2"
+    },
+    {
+      "improvement_id": "imp-005",
+      "text": "补齐判定 req-008 所需的留痕（缺失输入、截断输出或对应轨迹），再重跑评估。",
+      "related_finding_ids": [
+        "f-011"
+      ],
+      "priority": "P2"
+    },
+    {
+      "improvement_id": "imp-006",
+      "text": "补齐判定 req-009 所需的留痕（缺失输入、截断输出或对应轨迹），再重跑评估。",
+      "related_finding_ids": [
+        "f-012"
+      ],
+      "priority": "P2"
+    }
+  ],
+  "overall": {
+    "verdict": "UNVERIFIABLE",
+    "severity": "LOW",
+    "rule_id": "R-AGG-01",
+    "rationale": "存在 verdict=UNVERIFIABLE 的 finding，按 R-AGG-01 判 UNVERIFIABLE。",
+    "driving_finding_ids": [
+      "f-004",
+      "f-005",
+      "f-006",
+      "f-007",
+      "f-011",
+      "f-012"
+    ]
+  },
+  "human_review_required": true
+}

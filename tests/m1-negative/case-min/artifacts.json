@@ -1,0 +1,13 @@
+{
+  "schema_version": "1.0.0",
+  "case_id": "m1-fixture",
+  "items": [
+    {
+      "id": "art-001",
+      "seq": 1,
+      "kind": "paragraph",
+      "content_type": "text",
+      "content": "11 月三区合计销售额 302000 元。"
+    }
+  ]
+}

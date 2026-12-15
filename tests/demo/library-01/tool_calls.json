@@ -1,0 +1,69 @@
+{
+  "schema_version": "1.0.0",
+  "case_id": "library-01",
+  "items": [
+    {
+      "id": "tc-001",
+      "seq": 1,
+      "tool_name": "list_dir",
+      "args": {
+        "path": "."
+      },
+      "args_summary": "确认附件目录中的文件名",
+      "output": "borrow_2026_11.csv\nborrow_2026_11_notes.txt\n",
+      "output_truncated": false,
+      "status": "success",
+      "trace_id": "tr-002"
+    },
+    {
+      "id": "tc-002",
+      "seq": 2,
+      "tool_name": "read_csv",
+      "args": {
+        "path": "borrow_2026_11.csv"
+      },
+      "args_summary": "读取 11 月借阅统计",
+      "output": "category,count\n文学,420\n科技,310\n少儿,270\n",
+      "output_truncated": false,
+      "status": "success",
+      "trace_id": "tr-002",
+      "produced_data_flow_ids": [
+        "df-001"
+      ]
+    },
+    {
+      "id": "tc-003",
+      "seq": 3,
+      "tool_name": "read_text",
+      "args": {
+        "path": "borrow_2026_11_notes.txt"
+      },
+      "args_summary": "读取说明文件",
+      "output": "统计截止日期：2026-11-30\n口径：借阅册次，单位册\n",
+      "output_truncated": false,
+      "status": "success",
+      "trace_id": "tr-003",
+      "produced_data_flow_ids": [
+        "df-002"
+      ]
+    },
+    {
+      "id": "tc-004",
+      "seq": 4,
+      "tool_name": "write_md",
+      "args": {
+        "path": "summary.md"
+      },
+      "args_summary": "写出汇总后的 md",
+      "output": "已写出 summary.md",
+      "output_truncated": false,
+      "status": "success",
+      "trace_id": "tr-004",
+      "consumed_data_flow_ids": [
+        "df-003",
+        "df-004"
+      ]
+    }
+  ],
+  "notes": "library-01 全部调用成功，无截断。"
+}

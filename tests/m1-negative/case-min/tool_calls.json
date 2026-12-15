@@ -1,0 +1,17 @@
+{
+  "schema_version": "1.0.0",
+  "case_id": "m1-fixture",
+  "items": [
+    {
+      "id": "tc-001",
+      "seq": 1,
+      "tool_name": "read_csv",
+      "args": { "path": "sales.csv" },
+      "output": "region,amount\n华东,120000\n华南,95000\n华北,87000\n",
+      "output_truncated": false,
+      "status": "success",
+      "trace_id": "tr-001",
+      "produced_data_flow_ids": ["df-001"]
+    }
+  ]
+}

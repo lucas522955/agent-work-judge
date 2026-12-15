@@ -1,0 +1,71 @@
+{
+  "schema_version": "1.0.0",
+  "case_id": "library-01",
+  "items": [
+    {
+      "id": "df-001",
+      "seq": 1,
+      "from": {
+        "kind": "tool_call",
+        "ref": "tc-002"
+      },
+      "to": {
+        "kind": "trace",
+        "ref": "tr-002"
+      },
+      "payload_kind": "raw_tool_output",
+      "content": "category,count\n文学,420\n科技,310\n少儿,270\n"
+    },
+    {
+      "id": "df-002",
+      "seq": 2,
+      "from": {
+        "kind": "tool_call",
+        "ref": "tc-003"
+      },
+      "to": {
+        "kind": "trace",
+        "ref": "tr-003"
+      },
+      "payload_kind": "raw_tool_output",
+      "content": "统计截止日期：2026-11-30\n口径：借阅册次，单位册\n"
+    },
+    {
+      "id": "df-003",
+      "seq": 3,
+      "from": {
+        "kind": "data_flow",
+        "ref": "df-001"
+      },
+      "to": {
+        "kind": "artifact",
+        "ref": "art-003"
+      },
+      "payload_kind": "derived",
+      "content": "420",
+      "transform": "筛选 category=文学 的 count",
+      "derived_from": [
+        "df-001"
+      ]
+    },
+    {
+      "id": "df-004",
+      "seq": 4,
+      "from": {
+        "kind": "data_flow",
+        "ref": "df-001"
+      },
+      "to": {
+        "kind": "artifact",
+        "ref": "art-003"
+      },
+      "payload_kind": "derived",
+      "content": "1000",
+      "transform": "对 count 列求和",
+      "derived_from": [
+        "df-001"
+      ]
+    }
+  ],
+  "notes": "df-003/df-004 为派生中间结果。留痕中不存在任何关于新增读者的数据。"
+}

@@ -1,0 +1,155 @@
+{
+  "schema_version": "1.0.0",
+  "case_id": "m1-fixture",
+  "generated_at": "2026-12-14T12:00:00+08:00",
+  "judge_version": "0.1.0-m1",
+  "rule_table_version": "1.0.0",
+  "inputs": {
+    "requirements": {
+      "path": "requirements.json",
+      "item_count": 3,
+      "status": "ok",
+      "loaded": true
+    },
+    "trace": {
+      "path": "trace.json",
+      "item_count": 1,
+      "status": "ok",
+      "loaded": true
+    },
+    "tool_calls": {
+      "path": "tool_calls.json",
+      "item_count": 1,
+      "status": "ok",
+      "loaded": true
+    },
+    "data_flow": {
+      "path": "data_flow.json",
+      "item_count": 2,
+      "status": "ok",
+      "loaded": true
+    },
+    "artifacts": {
+      "path": "artifacts.json",
+      "item_count": 1,
+      "status": "ok",
+      "loaded": true
+    }
+  },
+  "input_errors": [],
+  "warnings": [],
+  "self_check": {
+    "claims_covered_artifacts": true,
+    "coverage_gaps": [],
+    "rejected_derivations": [],
+    "derivation_stats": {
+      "explicit_count": 1,
+      "derived_count": 0,
+      "exceeds_explicit": false
+    },
+    "suppressed_fabrication_candidates": [],
+    "claims_file": {
+      "path": "tests/m1-negative/case-min/claims.json",
+      "sha256": "275aaf990e2a6668cbcdf06ad1a9adba50381a9e88ccdb3f593dd023329ef2fc"
+    },
+    "unlinked_claims": []
+  },
+  "claims": [
+    {
+      "claim_id": "clm-001",
+      "artifact_id": "art-001",
+      "text": "11 月三区合计销售额 302000 元",
+      "kind": "number",
+      "normalized_value": "302000",
+      "unit": "元",
+      "derived": true,
+      "derivation_chain": [
+        {
+          "step_index": 1,
+          "op": "sum",
+          "input_evidence_ids": [
+            "df-001"
+          ],
+          "output_value": "302000",
+          "recomputable": true
+        }
+      ]
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "f-001",
+      "rule_id": "R-EVD-09",
+      "layer": "fact",
+      "subject_id": "clm-001",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "evidence_ids": [
+        "art-001",
+        "df-001",
+        "df-002"
+      ],
+      "statement": "合计 302000 元可由 df-001 的三区金额求和复算得到。"
+    },
+    {
+      "finding_id": "f-002",
+      "rule_id": "R-REQ-01",
+      "layer": "requirement",
+      "subject_id": "req-003",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "evidence_ids": [
+        "art-001"
+      ],
+      "statement": "需求已满足：产出给出了三区合计。"
+    }
+  ],
+  "requirement_results": [
+    {
+      "requirement_id": "req-003",
+      "criticality": "core",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "finding_ids": [
+        "f-002"
+      ],
+      "statement": "已给出三区合计。"
+    }
+  ],
+  "fact_results": [
+    {
+      "claim_id": "clm-001",
+      "artifact_id": "art-001",
+      "claim_text": "11 月三区合计销售额 302000 元",
+      "fact_outcome": "sourced",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "finding_ids": [
+        "f-001"
+      ]
+    }
+  ],
+  "process_review": {
+    "narrative": "读取三区销售额，求和后写入结论。",
+    "checks": []
+  },
+  "unverified": [],
+  "improvements": [
+    {
+      "improvement_id": "imp-001",
+      "text": "补充说明",
+      "related_finding_ids": [
+        "f-001"
+      ],
+      "priority": "P0"
+    }
+  ],
+  "overall": {
+    "verdict": "COMPLETED",
+    "severity": "NONE",
+    "rule_id": "R-AGG-01",
+    "driving_finding_ids": [],
+    "rationale": "需求已满足且关键事实可回溯。"
+  },
+  "human_review_required": false
+}

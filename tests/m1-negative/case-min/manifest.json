@@ -1,0 +1,13 @@
+{
+  "schema_version": "1.0.0",
+  "case_id": "m1-fixture",
+  "title": "M1 硬校验夹具（非验收 case）",
+  "inputs": {
+    "requirements": { "path": "requirements.json", "item_count": 3, "status": "ok" },
+    "trace": { "path": "trace.json", "item_count": 1, "status": "ok" },
+    "tool_calls": { "path": "tool_calls.json", "item_count": 1, "status": "ok" },
+    "data_flow": { "path": "data_flow.json", "item_count": 2, "status": "ok" },
+    "artifacts": { "path": "artifacts.json", "item_count": 1, "status": "ok" }
+  },
+  "notes": "M1 硬校验专用夹具，只用于验证 validate.py 的闸门行为，不作为验收 case。"
+}

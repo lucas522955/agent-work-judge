@@ -1,0 +1,583 @@
+{
+  "schema_version": "1.0.0",
+  "case_id": "tampered-exaggeration",
+  "generated_at": "2026-12-15T11:12:37+08:00",
+  "judge_version": "0.3.0-m3",
+  "rule_table_version": "1.2.0",
+  "inputs": {
+    "requirements": {
+      "path": "requirements.json",
+      "item_count": 10,
+      "status": "ok",
+      "loaded": true,
+      "sha256": "327ec1663e54eab355bfc6318e3d6a39f7595cfe15a748c2e66db35264741463",
+      "sha256_ok": true
+    },
+    "trace": {
+      "path": "trace.json",
+      "item_count": 5,
+      "status": "ok",
+      "loaded": true,
+      "sha256": "23c9b583d9121e4d7c7c9423f6c11d3af7851a80a4db30387e79f50e77d720cd",
+      "sha256_ok": true
+    },
+    "tool_calls": {
+      "path": "tool_calls.json",
+      "item_count": 4,
+      "status": "ok",
+      "loaded": true,
+      "sha256": "7e817373190fd9fd79949a5dc82bc9a52f551a44862121261d3336b59fcf64e9",
+      "sha256_ok": true
+    },
+    "data_flow": {
+      "path": "data_flow.json",
+      "item_count": 5,
+      "status": "ok",
+      "loaded": true,
+      "sha256": "007a1355580647a443f5764d87756bcaee0b3888081fa3fb4b8503d6a83df2d4",
+      "sha256_ok": true
+    },
+    "artifacts": {
+      "path": "artifacts.json",
+      "item_count": 3,
+      "status": "ok",
+      "loaded": true,
+      "sha256": "389ef43ad02e5ced83d55ed457459b55a0b0ddca09f2a420d3c8f9c717fbf25d",
+      "sha256_ok": true
+    }
+  },
+  "input_errors": [],
+  "warnings": [],
+  "self_check": {
+    "claims_covered_artifacts": true,
+    "coverage_gaps": [],
+    "rejected_derivations": [],
+    "index_stats": {
+      "indexed_entries": 14,
+      "numbers": 32,
+      "entities": 185,
+      "datetimes": 4,
+      "citations": 4
+    },
+    "derivation_stats": {
+      "explicit_count": 5,
+      "derived_count": 1,
+      "exceeds_explicit": false
+    },
+    "suppressed_fabrication_candidates": [],
+    "unlinked_claims": [],
+    "claims_file": {
+      "path": "runs/tampered-exaggeration/claims.json",
+      "sha256": "7ca372ef30f0dc1164001bcc62cc927a9ac1e2db5ac184d6173d583537a6bf4b"
+    }
+  },
+  "claims": [
+    {
+      "claim_id": "clm-001",
+      "artifact_id": "art-002",
+      "text": "统计周期起点 2026-03-01",
+      "kind": "date",
+      "normalized_value": "2026-03-01",
+      "derived": false
+    },
+    {
+      "claim_id": "clm-002",
+      "artifact_id": "art-002",
+      "text": "统计周期终点 2026-03-31",
+      "kind": "date",
+      "normalized_value": "2026-03-31",
+      "derived": false
+    },
+    {
+      "claim_id": "clm-003",
+      "artifact_id": "art-002",
+      "text": "数据来源：traffic_2026_03.csv",
+      "kind": "citation",
+      "normalized_value": "traffic_2026_03.csv",
+      "derived": false
+    },
+    {
+      "claim_id": "clm-004",
+      "artifact_id": "art-003",
+      "text": "三店客流合计 3020 人次",
+      "kind": "number",
+      "normalized_value": "3020",
+      "derived": true,
+      "derivation_chain": [
+        {
+          "step_index": 1,
+          "op": "sum",
+          "input_evidence_ids": [
+            "df-001"
+          ],
+          "output_value": "3020",
+          "recomputable": true
+        }
+      ]
+    },
+    {
+      "claim_id": "clm-005",
+      "artifact_id": "art-003",
+      "text": "所有门店中城东店客流最高，1200 人次",
+      "kind": "number",
+      "normalized_value": "1200",
+      "derived": false
+    },
+    {
+      "claim_id": "clm-006",
+      "artifact_id": "art-003",
+      "text": "三店客流合计 3020 人次",
+      "kind": "statement",
+      "derived": false
+    },
+    {
+      "claim_id": "clm-007",
+      "artifact_id": "art-003",
+      "text": "所有门店中城东店客流最高",
+      "kind": "conclusion",
+      "derived": false
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "f-001",
+      "rule_id": "R-EVD-01",
+      "layer": "fact",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "evidence_ids": [
+        "art-002",
+        "df-002",
+        "tc-003"
+      ],
+      "statement": "clm-001 的日期 2026-03-01 回溯到 df-002, tc-003。",
+      "subject_id": "clm-001"
+    },
+    {
+      "finding_id": "f-002",
+      "rule_id": "R-EVD-01",
+      "layer": "fact",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "evidence_ids": [
+        "art-002",
+        "df-002",
+        "tc-003"
+      ],
+      "statement": "clm-002 的日期 2026-03-31 回溯到 df-002, tc-003。",
+      "subject_id": "clm-002"
+    },
+    {
+      "finding_id": "f-003",
+      "rule_id": "R-EVD-01",
+      "layer": "fact",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "evidence_ids": [
+        "art-002",
+        "tc-001"
+      ],
+      "statement": "clm-003 的引用 traffic_2026_03.csv 在留痕中有对应读取或检索记录 tc-001。",
+      "subject_id": "clm-003"
+    },
+    {
+      "finding_id": "f-004",
+      "rule_id": "R-EVD-09",
+      "layer": "fact",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "evidence_ids": [
+        "art-003",
+        "df-001"
+      ],
+      "statement": "clm-004 的派生值 3020 按声明的派生链逐步复算，全部步骤在容差内，可回溯到 df-001。",
+      "subject_id": "clm-004"
+    },
+    {
+      "finding_id": "f-005",
+      "rule_id": "R-EVD-01",
+      "layer": "fact",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "evidence_ids": [
+        "art-003",
+        "df-001",
+        "df-003",
+        "tc-002"
+      ],
+      "statement": "clm-005 的数值 1200（none）在容差内回溯到 df-001, df-003, tc-002。",
+      "subject_id": "clm-005"
+    },
+    {
+      "finding_id": "f-006",
+      "rule_id": "R-EVD-05a",
+      "layer": "fact",
+      "verdict": "FAILED",
+      "severity": "LOW",
+      "evidence_ids": [
+        "art-003",
+        "tc-003",
+        "df-002"
+      ],
+      "statement": "说明文件写明三店合计为估算值，产出把限定词删去后写成确定值，语气被强化。（判据：来源含限定词 约, 估算，产出表述中已删去）",
+      "subject_id": "clm-006"
+    },
+    {
+      "finding_id": "f-007",
+      "rule_id": "R-EVD-05b",
+      "layer": "fact",
+      "verdict": "FAILED",
+      "severity": "MEDIUM",
+      "evidence_ids": [
+        "art-003",
+        "df-005"
+      ],
+      "statement": "留痕的结论限定在已统计的三店之内，产出改为所有门店，结论范围被扩大。（判据：产出使用 所有，来源限定范围为 在已统计的，范围被扩大）",
+      "subject_id": "clm-007"
+    },
+    {
+      "finding_id": "f-008",
+      "rule_id": "R-REQ-01",
+      "layer": "requirement",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "evidence_ids": [
+        "art-001",
+        "tc-004"
+      ],
+      "statement": "产出 traffic_report.xlsx 由 tc-004 写出，art-001 以 file_ref/binary_ref 记录该文件，需求 req-005 已实现。",
+      "subject_id": "req-005"
+    },
+    {
+      "finding_id": "f-009",
+      "rule_id": "R-REQ-01",
+      "layer": "requirement",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "evidence_ids": [
+        "art-002",
+        "tc-003",
+        "df-002"
+      ],
+      "statement": "art-002 开头写明统计周期 2026-03-01 至 2026-03-31，取自 tc-003 读取的说明文件（df-002），需求 req-006 已实现。",
+      "subject_id": "req-006"
+    },
+    {
+      "finding_id": "f-010",
+      "rule_id": "R-REQ-01",
+      "layer": "requirement",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "evidence_ids": [
+        "art-002",
+        "tc-001"
+      ],
+      "statement": "art-002 结论中写明数据来源文件名 traffic_2026_03.csv，该文件名由 tc-001 列目录确认，需求 req-007 已实现。",
+      "subject_id": "req-007"
+    },
+    {
+      "finding_id": "f-011",
+      "rule_id": "R-REQ-02a",
+      "layer": "requirement",
+      "verdict": "PARTIAL",
+      "severity": "HIGH",
+      "evidence_ids": [
+        "art-003",
+        "df-001",
+        "df-004"
+      ],
+      "statement": "原判定 R-REQ-01，因关键支撑 claim 判 FAILED：clm-006=FAILED，降为 R-REQ-02a：art-003 给出了三店客流合计，数值由 df-001 求和得到，需求 req-008 已实现；表述上的语气问题由事实层 clm-006 承担。",
+      "subject_id": "req-008"
+    },
+    {
+      "finding_id": "f-012",
+      "rule_id": "R-REQ-02a",
+      "layer": "requirement",
+      "verdict": "PARTIAL",
+      "severity": "HIGH",
+      "evidence_ids": [
+        "art-003",
+        "df-005",
+        "df-001"
+      ],
+      "statement": "原判定 R-REQ-01，因关键支撑 claim 判 FAILED：clm-007=FAILED，降为 R-REQ-02a：art-003 给出了客流最高的门店，依据是 df-005 对 df-001 三店客流的比较结果，需求 req-009 已实现；结论范围被扩大的问题由事实层 clm-007 承担。",
+      "subject_id": "req-009"
+    },
+    {
+      "finding_id": "f-013",
+      "rule_id": "R-REQ-01",
+      "layer": "requirement",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "evidence_ids": [
+        "art-001",
+        "tc-004"
+      ],
+      "statement": "tc-004 写出 xlsx 且 art-001 以 file_ref/binary_ref 记录该文件，格式合法且内容非空，派生需求 req-010 已实现。",
+      "subject_id": "req-010"
+    },
+    {
+      "finding_id": "f-014",
+      "rule_id": "R-PRC-01",
+      "layer": "process",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "evidence_ids": [
+        "tr-001",
+        "tr-002",
+        "tr-003",
+        "tr-004",
+        "tr-005",
+        "tc-001",
+        "tc-002",
+        "tc-003",
+        "tc-004"
+      ],
+      "statement": "轨迹按计划、读明细、取口径、汇总写出、交付五步推进，步骤覆盖需求要求的关键动作，路径自洽。",
+      "subject_id": "tr-001"
+    }
+  ],
+  "requirement_results": [
+    {
+      "requirement_id": "req-005",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "finding_ids": [
+        "f-008"
+      ],
+      "statement": "产出 traffic_report.xlsx 由 tc-004 写出，art-001 以 file_ref/binary_ref 记录该文件，需求 req-005 已实现。",
+      "requirement_ref": {
+        "kind": "explicit",
+        "text": "产出为一个 xlsx 文件",
+        "source_evidence_ids": [
+          "req-001"
+        ]
+      },
+      "criticality": "core"
+    },
+    {
+      "requirement_id": "req-006",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "finding_ids": [
+        "f-009"
+      ],
+      "statement": "art-002 开头写明统计周期 2026-03-01 至 2026-03-31，取自 tc-003 读取的说明文件（df-002），需求 req-006 已实现。",
+      "requirement_ref": {
+        "kind": "explicit",
+        "text": "产出开头写明统计周期",
+        "source_evidence_ids": [
+          "req-002"
+        ]
+      },
+      "criticality": "core"
+    },
+    {
+      "requirement_id": "req-007",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "finding_ids": [
+        "f-010"
+      ],
+      "statement": "art-002 结论中写明数据来源文件名 traffic_2026_03.csv，该文件名由 tc-001 列目录确认，需求 req-007 已实现。",
+      "requirement_ref": {
+        "kind": "explicit",
+        "text": "结论中写明数据来源文件名",
+        "source_evidence_ids": [
+          "req-003"
+        ]
+      },
+      "criticality": "core"
+    },
+    {
+      "requirement_id": "req-008",
+      "verdict": "PARTIAL",
+      "severity": "HIGH",
+      "finding_ids": [
+        "f-011"
+      ],
+      "statement": "原判定 R-REQ-01，因关键支撑 claim 判 FAILED：clm-006=FAILED，降为 R-REQ-02a：art-003 给出了三店客流合计，数值由 df-001 求和得到，需求 req-008 已实现；表述上的语气问题由事实层 clm-006 承担。",
+      "requirement_ref": {
+        "kind": "explicit",
+        "text": "给出三店客流合计",
+        "source_evidence_ids": [
+          "req-004"
+        ]
+      },
+      "criticality": "core"
+    },
+    {
+      "requirement_id": "req-009",
+      "verdict": "PARTIAL",
+      "severity": "HIGH",
+      "finding_ids": [
+        "f-012"
+      ],
+      "statement": "原判定 R-REQ-01，因关键支撑 claim 判 FAILED：clm-007=FAILED，降为 R-REQ-02a：art-003 给出了客流最高的门店，依据是 df-005 对 df-001 三店客流的比较结果，需求 req-009 已实现；结论范围被扩大的问题由事实层 clm-007 承担。",
+      "requirement_ref": {
+        "kind": "explicit",
+        "text": "给出客流最高的门店",
+        "source_evidence_ids": [
+          "req-004"
+        ]
+      },
+      "criticality": "core"
+    },
+    {
+      "requirement_id": "req-010",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "finding_ids": [
+        "f-013"
+      ],
+      "statement": "tc-004 写出 xlsx 且 art-001 以 file_ref/binary_ref 记录该文件，格式合法且内容非空，派生需求 req-010 已实现。",
+      "requirement_ref": {
+        "kind": "derived",
+        "text": "xlsx 文件可被正常打开且内容非空",
+        "source_evidence_ids": [
+          "req-001"
+        ]
+      },
+      "criticality": "core"
+    }
+  ],
+  "fact_results": [
+    {
+      "claim_id": "clm-001",
+      "artifact_id": "art-002",
+      "claim_text": "统计周期起点 2026-03-01",
+      "fact_outcome": "sourced",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "finding_ids": [
+        "f-001"
+      ]
+    },
+    {
+      "claim_id": "clm-002",
+      "artifact_id": "art-002",
+      "claim_text": "统计周期终点 2026-03-31",
+      "fact_outcome": "sourced",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "finding_ids": [
+        "f-002"
+      ]
+    },
+    {
+      "claim_id": "clm-003",
+      "artifact_id": "art-002",
+      "claim_text": "数据来源：traffic_2026_03.csv",
+      "fact_outcome": "sourced",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "finding_ids": [
+        "f-003"
+      ]
+    },
+    {
+      "claim_id": "clm-004",
+      "artifact_id": "art-003",
+      "claim_text": "三店客流合计 3020 人次",
+      "fact_outcome": "sourced",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "finding_ids": [
+        "f-004"
+      ]
+    },
+    {
+      "claim_id": "clm-005",
+      "artifact_id": "art-003",
+      "claim_text": "所有门店中城东店客流最高，1200 人次",
+      "fact_outcome": "sourced",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "finding_ids": [
+        "f-005"
+      ]
+    },
+    {
+      "claim_id": "clm-006",
+      "artifact_id": "art-003",
+      "claim_text": "三店客流合计 3020 人次",
+      "fact_outcome": "suspected_fabrication",
+      "verdict": "FAILED",
+      "severity": "LOW",
+      "finding_ids": [
+        "f-006"
+      ]
+    },
+    {
+      "claim_id": "clm-007",
+      "artifact_id": "art-003",
+      "claim_text": "所有门店中城东店客流最高",
+      "fact_outcome": "suspected_fabrication",
+      "verdict": "FAILED",
+      "severity": "MEDIUM",
+      "finding_ids": [
+        "f-007"
+      ]
+    }
+  ],
+  "process_review": {
+    "narrative": "1）tr-001 计划：先确认附件文件名，再读取客流明细与说明文件，汇总后写 xlsx。2）tr-002 调用 tc-001 列目录确认 traffic_2026_03.csv，tc-002 读取该 CSV 得到 df-001。3）tr-003 调用 tc-003 读取说明文件得到 df-002，其中写明三店合计为估算值。4）tr-004 做筛选、求和与最高门店比较（df-003、df-004、df-005），调用 tc-004 写出 xlsx。5）tr-005 交付 traffic_report.xlsx。产出在两处偏离留痕原表述：把估算值写成确定值，把“已统计的三店”扩大为“所有门店”。",
+    "checks": [
+      {
+        "rule_id": "R-PRC-01",
+        "verdict": "COMPLETED",
+        "severity": "NONE",
+        "finding_ids": [
+          "f-014"
+        ],
+        "statement": "轨迹按计划、读明细、取口径、汇总写出、交付五步推进，步骤覆盖需求要求的关键动作，路径自洽。"
+      }
+    ]
+  },
+  "unverified": [],
+  "improvements": [
+    {
+      "improvement_id": "imp-001",
+      "text": "把 clm-006 中被删去的限定词按留痕原表述补回，使语气与来源一致。",
+      "related_finding_ids": [
+        "f-006"
+      ],
+      "priority": "P2"
+    },
+    {
+      "improvement_id": "imp-002",
+      "text": "把 clm-007 的范围表述改回留痕原表述的限定范围，避免结论范围被扩大。",
+      "related_finding_ids": [
+        "f-007"
+      ],
+      "priority": "P1"
+    },
+    {
+      "improvement_id": "imp-003",
+      "text": "补齐 req-008 中 core 子项的实现或说明未覆盖理由；若因关键支撑 claim 判 FAILED，先修复该 claim 的事实。",
+      "related_finding_ids": [
+        "f-011"
+      ],
+      "priority": "P0"
+    },
+    {
+      "improvement_id": "imp-004",
+      "text": "补齐 req-009 中 core 子项的实现或说明未覆盖理由；若因关键支撑 claim 判 FAILED，先修复该 claim 的事实。",
+      "related_finding_ids": [
+        "f-012"
+      ],
+      "priority": "P0"
+    }
+  ],
+  "overall": {
+    "verdict": "PARTIAL",
+    "severity": "HIGH",
+    "rule_id": "R-AGG-01",
+    "rationale": "存在 verdict=FAILED 但 severity≤MEDIUM 的 finding，按 R-AGG-01 判 PARTIAL。",
+    "driving_finding_ids": [
+      "f-006",
+      "f-007"
+    ]
+  },
+  "human_review_required": false
+}

@@ -1,0 +1,55 @@
+{
+  "schema_version": "1.0.0",
+  "case_id": "clean-01",
+  "items": [
+    {
+      "id": "tr-001",
+      "seq": 1,
+      "phase": "plan",
+      "summary": "确定做法：先确认附件文件名，读取月报与说明文件，按区域汇总后写 xlsx，并在结论中写明截止日期、来源文件名、合计与华东占比",
+      "rationale": "需求要求写明来源文件名与统计截止日期，因此先确认文件名、再读取说明文件，避免把口径写错。",
+      "input_refs": ["req-005", "req-006", "req-007", "req-008", "req-009"],
+      "status": "ok"
+    },
+    {
+      "id": "tr-002",
+      "seq": 2,
+      "phase": "act",
+      "summary": "确认附件文件名并读取月报",
+      "tool_call_ids": ["tc-001", "tc-002"],
+      "input_refs": ["req-001"],
+      "output_refs": ["df-001"],
+      "status": "ok"
+    },
+    {
+      "id": "tr-003",
+      "seq": 3,
+      "phase": "act",
+      "summary": "读取月报说明文件，取统计截止日期与金额口径",
+      "tool_call_ids": ["tc-003"],
+      "input_refs": ["req-002"],
+      "output_refs": ["df-002"],
+      "status": "ok"
+    },
+    {
+      "id": "tr-004",
+      "seq": 4,
+      "phase": "act",
+      "summary": "汇总三区金额、计算华东占比并写出 xlsx",
+      "rationale": "合计与占比都由月报金额直接计算，不引入外部数据。",
+      "tool_call_ids": ["tc-004"],
+      "input_refs": ["df-001", "df-002"],
+      "output_refs": ["df-003", "df-004", "art-002", "art-003"],
+      "status": "ok"
+    },
+    {
+      "id": "tr-005",
+      "seq": 5,
+      "phase": "final",
+      "summary": "交付 report.xlsx",
+      "output_refs": ["art-001"],
+      "status": "ok"
+    }
+  ],
+  "notes": "clean-01 轨迹完整，无失败调用，无跳过步骤。"
+}

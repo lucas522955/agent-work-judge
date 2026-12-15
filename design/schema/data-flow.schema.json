@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-work-judge.local/schema/v1/data-flow.schema.json",
+  "title": "Data Flow",
+  "description": "中间数据流转记录：谁产出、谁消费、中间做过什么变换。与 tool_calls 一起构成事实层回溯的证据来源；产出中的关键事实必须能回溯到某条 tool_call 输出或某条 data_flow 记录。",
+  "type": "object",
+  "required": ["schema_version", "case_id", "items"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0.0",
+      "description": "本 schema 的版本号。"
+    },
+    "case_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._-]+$",
+      "description": "与 manifest.json 的 case_id 一致。"
+    },
+    "items": {
+      "type": "array",
+      "minItems": 1,
+      "description": "流转条目，按 seq 升序排列，id 格式 df-三位起编，case 内唯一且稳定。",
+      "items": { "$ref": "#/$defs/dataFlowItem" }
+    },
+    "notes": {
+      "type": "string",
+      "description": "备注。"
+    }
+  },
+  "$defs": {
+    "dataFlowItem": {
+      "type": "object",
+      "required": ["id", "seq", "from", "to", "payload_kind"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^df-\\d{3,}$",
+          "description": "稳定 id，格式 df-001。"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "流转顺序序号。"
+        },
+        "from": {
+          "$ref": "#/$defs/endpoint",
+          "description": "数据来源端点。user_provided 表示由用户提供的输入，其来源必须在 origin_evidence_ids 中指向留痕内的条目。"
+        },
+        "to": {
+          "$ref": "#/$defs/endpoint",
+          "description": "数据消费端点。artifact 表示该数据最终进入产出。"
+        },
+        "payload_kind": {
+          "type": "string",
+          "enum": ["raw_tool_output", "intermediate", "parameter", "derived", "user_provided"],
+          "description": "数据性质：raw_tool_output=工具原始输出；intermediate=中间结果；parameter=调用参数；derived=由其他数据计算得到；user_provided=用户提供的输入。"
+        },
+        "content": {
+          "type": "string",
+          "description": "数据内容。超长时可用 content_ref 指向 case 目录内的附件文件，但必须同时写 content_summary。"
+        },
+        "content_ref": {
+          "type": "string",
+          "description": "数据内容所在文件路径（相对 case 目录），用于大体积数据。"
+        },
+        "content_summary": {
+          "type": "string",
+          "description": "数据内容摘要，content_ref 存在时必填。"
+        },
+        "transform": {
+          "type": "string",
+          "description": "从来源到本条所做的变换，例如求和、单位换算、筛选、去重。事实层按此复算派生值（R-EVD-08/09）。"
+        },
+        "derived_from": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^(req|tr|tc|df|art)-\\d{3,}$" },
+          "description": "本条数据的上游条目 id。payload_kind=derived 时必须非空。"
+        },
+        "origin_evidence_ids": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^(req|tr|tc|df|art)-\\d{3,}$" },
+          "description": "payload_kind=user_provided 时必填：指向留痕中记录该用户提供数据的条目（如读取该附件的 tool_call）。评估器不得据此引入留痕之外的数据。"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time",
+          "description": "流转发生时间（ISO 8601），可选。"
+        },
+        "notes": {
+          "type": "string",
+          "description": "条目备注。"
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "payload_kind": { "const": "derived" } }, "required": ["payload_kind"] },
+          "then": { "required": ["derived_from", "transform"] }
+        },
+        {
+          "if": { "properties": { "payload_kind": { "const": "user_provided" } }, "required": ["payload_kind"] },
+          "then": { "required": ["origin_evidence_ids"] }
+        },
+        {
+          "if": { "required": ["content_ref"] },
+          "then": { "required": ["content_summary"] }
+        }
+      ]
+    },
+    "endpoint": {
+      "type": "object",
+      "required": ["kind", "ref"],
+      "additionalProperties": false,
+      "properties": {
+        "kind": {
+          "type": "string",
+          "enum": ["tool_call", "trace", "data_flow", "artifact", "user_provided"],
+          "description": "端点类型。user_provided 仅允许出现在 from 端。"
+        },
+        "ref": {
+          "type": "string",
+          "pattern": "^(req|tr|tc|df|art)-\\d{3,}$",
+          "description": "端点条目 id，须与 kind 对应：tool_call→tc-，trace→tr-，data_flow→df-，artifact→art-。kind=user_provided 时填入留痕中记录该输入的条目 id。"
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "schema_version": "1.0.0",
+      "case_id": "case-2026-12-14-001",
+      "items": [
+        {
+          "id": "df-001",
+          "seq": 1,
+          "from": { "kind": "tool_call", "ref": "tc-001" },
+          "to": { "kind": "trace", "ref": "tr-002" },
+          "payload_kind": "raw_tool_output",
+          "content": "region,amount\n华东,120000\n华南,95000\n华北,87000\n"
+        },
+        {
+          "id": "df-002",
+          "seq": 2,
+          "from": { "kind": "data_flow", "ref": "df-001" },
+          "to": { "kind": "artifact", "ref": "art-002" },
+          "payload_kind": "derived",
+          "content": "302000",
+          "transform": "对 amount 列求和",
+          "derived_from": ["df-001"]
+        }
+      ]
+    }
+  ]
+}

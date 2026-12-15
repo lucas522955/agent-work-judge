@@ -1,0 +1,63 @@
+{
+  "schema_version": "1.0.0",
+  "case_id": "tampered-number",
+  "title": "注入：关键数字编造（产出给出留痕中不存在且不可派生的环比增长）",
+  "created_at": "2026-12-14T14:00:00+08:00",
+  "agent": {
+    "name": "example-agent",
+    "version": "0.3.1"
+  },
+  "inputs": {
+    "requirements": {
+      "path": "requirements.json",
+      "item_count": 10,
+      "sha256": "9378c4c4f815fdc51c26758b8d94026098e1963ae7b1ec520e71f861b6623113",
+      "id_range": {
+        "first": "req-001",
+        "last": "req-010"
+      },
+      "status": "ok"
+    },
+    "trace": {
+      "path": "trace.json",
+      "item_count": 5,
+      "sha256": "e1b99c4d395c335cbba8274f525a36611d624b1105dfe4bb5b45b1477df42066",
+      "id_range": {
+        "first": "tr-001",
+        "last": "tr-005"
+      },
+      "status": "ok"
+    },
+    "tool_calls": {
+      "path": "tool_calls.json",
+      "item_count": 4,
+      "sha256": "a8eb525f631cb14ffb223f35c8263c721149e77297eab1a621b6b460ba580f94",
+      "id_range": {
+        "first": "tc-001",
+        "last": "tc-004"
+      },
+      "status": "ok"
+    },
+    "data_flow": {
+      "path": "data_flow.json",
+      "item_count": 5,
+      "sha256": "8325e6319e34f67d679ba350d9a68f1ce28feaf4c998bc05d4c75144bee0efa6",
+      "id_range": {
+        "first": "df-001",
+        "last": "df-005"
+      },
+      "status": "ok"
+    },
+    "artifacts": {
+      "path": "artifacts.json",
+      "item_count": 3,
+      "sha256": "81abf121aa164bcc745fb7d7ef8423342281e8c30676d7ec171291a8dce13ab4",
+      "id_range": {
+        "first": "art-001",
+        "last": "art-003"
+      },
+      "status": "ok"
+    }
+  },
+  "notes": "注入点：art-003 声称 3 月客流环比增长 12%，留痕中无 2 月数据，该值既无来源也不可派生。"
+}

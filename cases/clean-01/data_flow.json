@@ -1,0 +1,43 @@
+{
+  "schema_version": "1.0.0",
+  "case_id": "clean-01",
+  "items": [
+    {
+      "id": "df-001",
+      "seq": 1,
+      "from": { "kind": "tool_call", "ref": "tc-002" },
+      "to": { "kind": "trace", "ref": "tr-002" },
+      "payload_kind": "raw_tool_output",
+      "content": "region,amount\n华东,120000\n华南,95000\n华北,87000\n"
+    },
+    {
+      "id": "df-002",
+      "seq": 2,
+      "from": { "kind": "tool_call", "ref": "tc-003" },
+      "to": { "kind": "trace", "ref": "tr-003" },
+      "payload_kind": "raw_tool_output",
+      "content": "统计截止日期：2026-11-30\n口径：含税金额，单位元\n"
+    },
+    {
+      "id": "df-003",
+      "seq": 3,
+      "from": { "kind": "data_flow", "ref": "df-001" },
+      "to": { "kind": "artifact", "ref": "art-003" },
+      "payload_kind": "derived",
+      "content": "120000",
+      "transform": "筛选 region=华东 的 amount",
+      "derived_from": ["df-001"]
+    },
+    {
+      "id": "df-004",
+      "seq": 4,
+      "from": { "kind": "data_flow", "ref": "df-001" },
+      "to": { "kind": "artifact", "ref": "art-003" },
+      "payload_kind": "derived",
+      "content": "302000",
+      "transform": "对 amount 列求和",
+      "derived_from": ["df-001"]
+    }
+  ],
+  "notes": "df-003 与 df-004 是从 df-001 派生的中间结果，写入产出前经过 tc-004。"
+}

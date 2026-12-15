@@ -1,0 +1,16 @@
+{
+  "schema_version": "1.0.0",
+  "case_id": "m1-fixture",
+  "raw_text": "把三区销售额汇总成一个数，并写出结论。",
+  "items": [
+    { "id": "req-001", "kind": "source_sentence", "text": "把三区销售额汇总成一个数，" },
+    { "id": "req-002", "kind": "source_sentence", "text": "并写出结论。" },
+    {
+      "id": "req-003",
+      "kind": "explicit",
+      "text": "给出三区销售额合计",
+      "criticality": "core",
+      "source_evidence_ids": ["req-001"]
+    }
+  ]
+}

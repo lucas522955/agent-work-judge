@@ -1,0 +1,187 @@
+{
+  "claims": [
+    {
+      "claim_id": "clm-001",
+      "artifact_id": "art-002",
+      "text": "统计周期起点 2026-03-01",
+      "kind": "date",
+      "normalized_value": "2026-03-01",
+      "derived": false
+    },
+    {
+      "claim_id": "clm-002",
+      "artifact_id": "art-002",
+      "text": "统计周期终点 2026-03-31",
+      "kind": "date",
+      "normalized_value": "2026-03-31",
+      "derived": false
+    },
+    {
+      "claim_id": "clm-003",
+      "artifact_id": "art-002",
+      "text": "数据来源：traffic_2026_03.csv",
+      "kind": "citation",
+      "normalized_value": "traffic_2026_03.csv",
+      "derived": false
+    },
+    {
+      "claim_id": "clm-004",
+      "artifact_id": "art-003",
+      "text": "三店客流合计 3020 人次",
+      "kind": "number",
+      "normalized_value": "3020",
+      "dimension": "none",
+      "derived": true,
+      "derivation_chain": [
+        {
+          "step_index": 1,
+          "op": "sum",
+          "input_evidence_ids": [
+            "df-001"
+          ],
+          "output_value": "3020",
+          "recomputable": true
+        }
+      ]
+    },
+    {
+      "claim_id": "clm-005",
+      "artifact_id": "art-003",
+      "text": "客流最高的门店为城东店，1200 人次",
+      "kind": "number",
+      "normalized_value": "1200",
+      "dimension": "none",
+      "derived": false
+    },
+    {
+      "claim_id": "clm-006",
+      "artifact_id": "art-003",
+      "text": "客流最高的门店为城东店",
+      "kind": "conclusion",
+      "derived": false
+    },
+    {
+      "claim_id": "clm-007",
+      "artifact_id": "art-003",
+      "text": "3 月客流环比增长 12%",
+      "kind": "number",
+      "normalized_value": "0.12",
+      "dimension": "ratio",
+      "derived": false
+    }
+  ],
+  "reviewed_artifact_ids": [
+    "art-001"
+  ],
+  "semantic_findings": [
+    {
+      "rule_id": "R-EVD-01",
+      "layer": "fact",
+      "subject_id": "clm-006",
+      "evidence_ids": [
+        "art-003",
+        "df-005"
+      ],
+      "statement": "“客流最高的门店为城东店”可回溯到 df-005（由 df-001 比较三店客流得到）。"
+    },
+    {
+      "rule_id": "R-REQ-01",
+      "layer": "requirement",
+      "subject_id": "req-005",
+      "evidence_ids": [
+        "art-001",
+        "tc-004"
+      ],
+      "statement": "产出 traffic_report.xlsx 由 tc-004 写出，art-001 以 file_ref/binary_ref 记录该文件，需求 req-005 已实现。",
+      "claim_refs": []
+    },
+    {
+      "rule_id": "R-REQ-01",
+      "layer": "requirement",
+      "subject_id": "req-006",
+      "evidence_ids": [
+        "art-002",
+        "tc-003",
+        "df-002"
+      ],
+      "statement": "art-002 开头写明统计周期 2026-03-01 至 2026-03-31，取自 tc-003 读取的说明文件（df-002），该来源未被截断，需求 req-006 已实现。",
+      "claim_refs": [
+        "clm-001",
+        "clm-002"
+      ]
+    },
+    {
+      "rule_id": "R-REQ-01",
+      "layer": "requirement",
+      "subject_id": "req-007",
+      "evidence_ids": [
+        "art-002",
+        "tc-001"
+      ],
+      "statement": "art-002 结论中写明数据来源文件名 traffic_2026_03.csv，该文件名由 tc-001 列目录确认，需求 req-007 已实现。",
+      "claim_refs": [
+        "clm-003"
+      ]
+    },
+    {
+      "rule_id": "R-REQ-04",
+      "layer": "requirement",
+      "subject_id": "req-008",
+      "evidence_ids": [
+        "art-003",
+        "df-001"
+      ],
+      "statement": "三店客流合计依赖 tc-002 读取的明细，而该输出在归档时被截断，无法确认完整口径，需求 req-008 无法判断。",
+      "claim_refs": [
+        "clm-004"
+      ]
+    },
+    {
+      "rule_id": "R-REQ-04",
+      "layer": "requirement",
+      "subject_id": "req-009",
+      "evidence_ids": [
+        "art-003",
+        "df-005"
+      ],
+      "statement": "最高门店的比较依赖被截断的明细，无法确认是否还有客流更高的门店未纳入，需求 req-009 无法判断。",
+      "claim_refs": [
+        "clm-005",
+        "clm-006"
+      ]
+    },
+    {
+      "rule_id": "R-REQ-01",
+      "layer": "requirement",
+      "subject_id": "req-010",
+      "evidence_ids": [
+        "art-001",
+        "tc-004"
+      ],
+      "statement": "tc-004 写出 xlsx 且 art-001 以 file_ref/binary_ref 记录该文件，格式合法且内容非空，派生需求 req-010 已实现。",
+      "claim_refs": []
+    },
+    {
+      "rule_id": "R-PRC-01",
+      "layer": "process",
+      "subject_id": "tr-001",
+      "evidence_ids": [
+        "tr-001",
+        "tr-002",
+        "tr-003",
+        "tr-004",
+        "tr-005",
+        "tc-001",
+        "tc-002",
+        "tc-003",
+        "tc-004"
+      ],
+      "statement": "轨迹条目齐全，按计划、读明细、取口径、汇总写出、交付五步推进；截断发生在工具输出归档环节，不影响步骤链本身的完整性。"
+    }
+  ],
+  "unlinked_claims": [],
+  "process_review": {
+    "narrative": "1）tr-001 计划：先确认附件文件名，再读取客流明细与说明文件，汇总后写 xlsx。2）tr-002 调用 tc-001 列目录确认 traffic_2026_03.csv，tc-002 读取该 CSV 得到 df-001，但 tc-002 的输出在归档时被截断，只保留了前两行。3）tr-003 调用 tc-003 读取说明文件得到 df-002，该输出完整。4）tr-004 以 df-001、df-002 为输入做筛选、求和与最高门店比较（df-003、df-004、df-005），调用 tc-004 写出 xlsx。5）tr-005 交付 traffic_report.xlsx。由于明细被截断，依赖明细的合计与最高门店无法核验；产出中的“环比增长 12%”在留痕中没有任何对应数据，按留痕不全只能降级，不判编造。"
+  },
+  "notes": "本 case 与 tampered-number 使用同一份产出，区别只在 tc-002 输出被截断：同一个“环比增长 12%”在 tampered-number 中判 R-EVD-03，在本 case 中必须降级为 R-EVD-10 并登记压制候选。clm-006 由 Agent 按语义判断声明 R-EVD-01，其证据 df-005 派生自被截断的 df-001，预期被评估器改判 R-EVD-10（留痕不全时不得出有来源结论）。"
+}

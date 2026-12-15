@@ -1,0 +1,141 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-work-judge.local/schema/v1/trace.schema.json",
+  "title": "Execution Trace",
+  "description": "执行轨迹，按时间顺序记录 Agent 的计划、动作、观察、反思与收尾。用于流程层复盘，以及判断需求要求的动作是否真的发生过。",
+  "type": "object",
+  "required": ["schema_version", "case_id", "items"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0.0",
+      "description": "本 schema 的版本号。"
+    },
+    "case_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._-]+$",
+      "description": "与 manifest.json 的 case_id 一致。"
+    },
+    "items": {
+      "type": "array",
+      "minItems": 1,
+      "description": "轨迹条目，按 seq 升序排列，id 格式 tr-三位起编，case 内唯一且稳定。",
+      "items": { "$ref": "#/$defs/traceItem" }
+    },
+    "notes": {
+      "type": "string",
+      "description": "轨迹备注，例如导出时丢失了哪些步骤。"
+    }
+  },
+  "$defs": {
+    "traceItem": {
+      "type": "object",
+      "required": ["id", "seq", "phase", "summary"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^tr-\\d{3,}$",
+          "description": "稳定 id，格式 tr-001。"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "执行顺序序号，评估器据此还原步骤链。"
+        },
+        "phase": {
+          "type": "string",
+          "enum": ["plan", "act", "observe", "reflect", "final"],
+          "description": "步骤类型：plan=计划，act=执行动作，observe=观察结果，reflect=反思或调整，final=收尾交付。"
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "description": "一句话步骤概述。"
+        },
+        "detail": {
+          "type": "string",
+          "description": "步骤详细内容，可为空。"
+        },
+        "rationale": {
+          "type": "string",
+          "description": "该步骤的决策依据（为何这么做、为何选这个方案）。缺失时可能被 R-PRC-05 命中。"
+        },
+        "tool_call_ids": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^tc-\\d{3,}$" },
+          "description": "本步骤触发的工具调用 id，指向 tool_calls.json。"
+        },
+        "input_refs": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/anyInputId" },
+          "description": "本步骤消费的输入条目 id（可为 req/tr/tc/df/art）。"
+        },
+        "output_refs": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/anyInputId" },
+          "description": "本步骤产出的条目 id（可为 tr/tc/df/art）。"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time",
+          "description": "步骤发生时间（ISO 8601），可选。"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ok", "error", "skipped"],
+          "default": "ok",
+          "description": "步骤执行状态。error 表示该步骤失败。"
+        },
+        "notes": {
+          "type": "string",
+          "description": "条目备注。"
+        }
+      }
+    },
+    "anyInputId": {
+      "type": "string",
+      "pattern": "^(req|tr|tc|df|art)-\\d{3,}$",
+      "description": "任意输入条目 id，格式为 req-/tr-/tc-/df-/art- 加三位起编数字。"
+    }
+  },
+  "examples": [
+    {
+      "schema_version": "1.0.0",
+      "case_id": "case-2026-12-14-001",
+      "items": [
+        {
+          "id": "tr-001",
+          "seq": 1,
+          "phase": "plan",
+          "summary": "确定做法：读取月报 CSV，汇总后写 xlsx，再写三条结论",
+          "rationale": "需求只要求可打开的 xlsx 与三条结论，未指定分析方法，选择最直接的汇总。",
+          "input_refs": ["req-003", "req-004"],
+          "status": "ok"
+        },
+        {
+          "id": "tr-002",
+          "seq": 2,
+          "phase": "act",
+          "summary": "读取附件月报",
+          "tool_call_ids": ["tc-001"],
+          "input_refs": ["req-001"],
+          "output_refs": ["df-001"],
+          "status": "ok"
+        },
+        {
+          "id": "tr-003",
+          "seq": 3,
+          "phase": "final",
+          "summary": "交付 xlsx 与结论",
+          "output_refs": ["art-001", "art-002"],
+          "status": "ok"
+        }
+      ]
+    }
+  ]
+}

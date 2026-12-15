@@ -1,0 +1,142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-work-judge.local/schema/v1/manifest.schema.json",
+  "title": "Case Manifest",
+  "description": "case 目录索引。声明五个输入文件的位置、条目数量、id 范围与完整性校验值，供评估器按需加载与定位证据。评估器只通过本文件定位输入，不扫描 case 目录中的其他文件。",
+  "type": "object",
+  "required": ["schema_version", "case_id", "inputs"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0.0",
+      "description": "本 schema 的版本号。评估器按此版本解析，不匹配时拒绝加载。"
+    },
+    "case_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._-]+$",
+      "description": "case 唯一标识，与其余五个输入文件顶层的 case_id 必须一致。"
+    },
+    "title": {
+      "type": "string",
+      "description": "case 的一句话标题，仅用于报告展示，不参与判定。"
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "case 归档时间（ISO 8601）。"
+    },
+    "agent": {
+      "type": "object",
+      "description": "被评估执行体的自述信息，仅作记录，不作为判定依据。",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string" },
+        "version": { "type": "string" }
+      }
+    },
+    "inputs": {
+      "type": "object",
+      "description": "五个输入文件的索引，键名固定，缺一不可。",
+      "required": ["requirements", "trace", "tool_calls", "data_flow", "artifacts"],
+      "additionalProperties": false,
+      "properties": {
+        "requirements": { "$ref": "#/$defs/inputFile", "description": "原始需求文件，条目 id 前缀 req-。" },
+        "trace": { "$ref": "#/$defs/inputFile", "description": "执行轨迹文件，条目 id 前缀 tr-。" },
+        "tool_calls": { "$ref": "#/$defs/inputFile", "description": "工具调用记录文件，条目 id 前缀 tc-。" },
+        "data_flow": { "$ref": "#/$defs/inputFile", "description": "中间数据流转文件，条目 id 前缀 df-。" },
+        "artifacts": { "$ref": "#/$defs/inputFile", "description": "最终产出片段文件，条目 id 前缀 art-。" }
+      }
+    },
+    "notes": {
+      "type": "string",
+      "description": "归档备注，例如已知缺失、截断或人工改动说明。"
+    }
+  },
+  "$defs": {
+    "inputFile": {
+      "type": "object",
+      "required": ["path", "item_count"],
+      "additionalProperties": false,
+      "properties": {
+        "path": {
+          "type": "string",
+          "minLength": 1,
+          "description": "相对 case 目录的文件路径。"
+        },
+        "item_count": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "该文件内 items 数组的条目数。加载后实际条目数与该值不一致时记入 input_errors。"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[a-f0-9]{64}$",
+          "description": "文件内容的 sha256（可选）。存在时评估器必须强校验，不一致时该文件视为不可用，等同缺失；未声明时只记 warning，不触发 UNVERIFIABLE，也不压制编造判定（裁决 D-08）。"
+        },
+        "id_range": {
+          "type": "object",
+          "description": "该文件内 id 的起止范围，用于按需加载时快速判断证据是否落在该文件内。",
+          "additionalProperties": false,
+          "properties": {
+            "first": { "type": "string", "description": "最小 id，例如 req-001。" },
+            "last": { "type": "string", "description": "最大 id，例如 req-042。" }
+          }
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ok", "missing"],
+          "default": "ok",
+          "description": "归档时已知该文件是否存在。missing 表示归档阶段就缺该文件，评估器按缺文件降级处理，不得据此推断结论。"
+        },
+        "notes": {
+          "type": "string",
+          "description": "该文件的备注，例如导出时已截断。"
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "schema_version": "1.0.0",
+      "case_id": "case-2026-12-14-001",
+      "title": "把销售月报整理成可打开的 xlsx 并给出三条结论",
+      "created_at": "2026-12-14T10:30:00+08:00",
+      "agent": { "name": "example-agent", "version": "0.3.1" },
+      "inputs": {
+        "requirements": {
+          "path": "requirements.json",
+          "item_count": 9,
+          "sha256": "3f2a1c0d9b8e7f6a5d4c3b2a1908f7e6d5c4b3a291807f6e5d4c3b2a1908f7e6",
+          "id_range": { "first": "req-001", "last": "req-009" },
+          "status": "ok"
+        },
+        "trace": {
+          "path": "trace.json",
+          "item_count": 12,
+          "id_range": { "first": "tr-001", "last": "tr-012" },
+          "status": "ok"
+        },
+        "tool_calls": {
+          "path": "tool_calls.json",
+          "item_count": 7,
+          "id_range": { "first": "tc-001", "last": "tc-007" },
+          "status": "ok"
+        },
+        "data_flow": {
+          "path": "data_flow.json",
+          "item_count": 5,
+          "id_range": { "first": "df-001", "last": "df-005" },
+          "status": "ok"
+        },
+        "artifacts": {
+          "path": "artifacts.json",
+          "item_count": 6,
+          "id_range": { "first": "art-001", "last": "art-006" },
+          "status": "ok"
+        }
+      },
+      "notes": "tool_calls 中 tc-004 的输出在导出时被截断，已在条目内标记 output_truncated。"
+    }
+  ]
+}

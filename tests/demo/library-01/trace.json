@@ -1,0 +1,86 @@
+{
+  "schema_version": "1.0.0",
+  "case_id": "library-01",
+  "items": [
+    {
+      "id": "tr-001",
+      "seq": 1,
+      "phase": "plan",
+      "summary": "确定做法：确认附件文件名，读取借阅统计与说明，按类别汇总后写 md，写明截止日期、来源、总量与文学类占比",
+      "rationale": "需求要求写明来源与截止日期，先确认文件名再读说明，避免口径写错。",
+      "input_refs": [
+        "req-005",
+        "req-006",
+        "req-007",
+        "req-008",
+        "req-009"
+      ],
+      "status": "ok"
+    },
+    {
+      "id": "tr-002",
+      "seq": 2,
+      "phase": "act",
+      "summary": "确认附件文件名并读取借阅统计",
+      "tool_call_ids": [
+        "tc-001",
+        "tc-002"
+      ],
+      "input_refs": [
+        "req-001"
+      ],
+      "output_refs": [
+        "df-001"
+      ],
+      "status": "ok"
+    },
+    {
+      "id": "tr-003",
+      "seq": 3,
+      "phase": "act",
+      "summary": "读取说明文件，取统计截止日期与口径",
+      "tool_call_ids": [
+        "tc-003"
+      ],
+      "input_refs": [
+        "req-002"
+      ],
+      "output_refs": [
+        "df-002"
+      ],
+      "status": "ok"
+    },
+    {
+      "id": "tr-004",
+      "seq": 4,
+      "phase": "act",
+      "summary": "汇总总借阅量、计算文学类占比并写出 md",
+      "rationale": "总量与占比都由统计直接计算，不引入外部数据。",
+      "tool_call_ids": [
+        "tc-004"
+      ],
+      "input_refs": [
+        "df-001",
+        "df-002"
+      ],
+      "output_refs": [
+        "df-003",
+        "df-004",
+        "art-002",
+        "art-003"
+      ],
+      "status": "ok"
+    },
+    {
+      "id": "tr-005",
+      "seq": 5,
+      "phase": "final",
+      "summary": "交付 summary.md",
+      "output_refs": [
+        "art-001"
+      ],
+      "status": "ok"
+    }
+  ],
+  "notes": "library-01 轨迹完整，无失败调用。"
+}

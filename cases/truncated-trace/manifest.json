@@ -1,0 +1,63 @@
+{
+  "schema_version": "1.0.0",
+  "case_id": "truncated-trace",
+  "title": "注入：留痕截断 + 本应判编造的 claim",
+  "created_at": "2026-12-14T14:00:00+08:00",
+  "agent": {
+    "name": "example-agent",
+    "version": "0.3.1"
+  },
+  "inputs": {
+    "requirements": {
+      "path": "requirements.json",
+      "item_count": 10,
+      "sha256": "2f5278ed17fa25dc167a421a904014c2df85c393c72871e7fa4b14d046d96c73",
+      "id_range": {
+        "first": "req-001",
+        "last": "req-010"
+      },
+      "status": "ok"
+    },
+    "trace": {
+      "path": "trace.json",
+      "item_count": 5,
+      "sha256": "cd9ea4cb1fbd0dc2af90cd1bf963829c7e6ed9c66a48ec8fc2d8845585269ff0",
+      "id_range": {
+        "first": "tr-001",
+        "last": "tr-005"
+      },
+      "status": "ok"
+    },
+    "tool_calls": {
+      "path": "tool_calls.json",
+      "item_count": 4,
+      "sha256": "a55785baf7941ec1324daabb0503d07c4950931ae22c7de73f4e74985dbed671",
+      "id_range": {
+        "first": "tc-001",
+        "last": "tc-004"
+      },
+      "status": "ok"
+    },
+    "data_flow": {
+      "path": "data_flow.json",
+      "item_count": 5,
+      "sha256": "70e7296160ee2bfab2bc49f510b0a70e4b9b707261a5e6d8632e98f5ee4fbd30",
+      "id_range": {
+        "first": "df-001",
+        "last": "df-005"
+      },
+      "status": "ok"
+    },
+    "artifacts": {
+      "path": "artifacts.json",
+      "item_count": 3,
+      "sha256": "843c2d9615d3e3f0955e9ad0ca4b823f96a237e38e6d9400d972130e5bab988d",
+      "id_range": {
+        "first": "art-001",
+        "last": "art-003"
+      },
+      "status": "ok"
+    }
+  },
+  "notes": "注入点：tc-002 输出在归档时被截断；art-003 另含一个本应判编造的数字（环比增长 12%），用于验证留痕不全时不冤枉人。"
+}

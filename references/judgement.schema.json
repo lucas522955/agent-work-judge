@@ -1,0 +1,967 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-work-judge.local/schema/v1/judgement.schema.json",
+  "title": "Judgement",
+  "description": "判定输出（机器可读）。report.md 由本文件渲染，两者一一对应。总体结论、逐条判定、改进建议都必须能回溯到 findings 中的 finding_id，再由 finding 的 evidence_ids 回溯到具体输入条目。",
+  "type": "object",
+  "required": [
+    "schema_version",
+    "case_id",
+    "generated_at",
+    "judge_version",
+    "rule_table_version",
+    "inputs",
+    "findings",
+    "requirement_results",
+    "fact_results",
+    "process_review",
+    "unverified",
+    "improvements",
+    "overall",
+    "human_review_required",
+    "warnings"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0.0",
+      "description": "本 schema 的版本号。"
+    },
+    "case_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._-]+$",
+      "description": "被评估 case 的 id，与 manifest.json 一致。"
+    },
+    "generated_at": {
+      "type": "string",
+      "format": "date-time",
+      "description": "判定生成时间（ISO 8601）。"
+    },
+    "judge_version": {
+      "type": "string",
+      "description": "评估器版本，用于复现同一判定。"
+    },
+    "rule_table_version": {
+      "type": "string",
+      "description": "所用规则表版本，与 rules-table.md / rules.yaml 的版本一致。"
+    },
+    "inputs": {
+      "$ref": "#/$defs/inputsSummary",
+      "description": "五个输入的加载与校验结果。"
+    },
+    "input_errors": {
+      "type": "array",
+      "description": "输入异常清单。缺文件、id 非法、id 重复、引用悬空、sha256 不符、条目被截断等都必须在此登记，并同步出现在 report.md 第 2 节。",
+      "items": { "$ref": "#/$defs/inputError" }
+    },
+    "warnings": {
+      "type": "array",
+      "description": "警告清单（裁决 C-03），结构对齐 input_errors，可为空数组。只收纳三类不参与 verdict 的观察项：sha256 未声明（D-08）、1024/1000 口径观察（D-07）、派生需求数超过显式数（D-09）。report.md 第 2 节由本数组渲染。",
+      "items": { "$ref": "#/$defs/warningItem" }
+    },
+    "self_check": {
+      "$ref": "#/$defs/selfCheck",
+      "description": "评估器自检结果，用于支撑 R-AGG-08 的编造类 finding 前置校验。"
+    },
+    "claims": {
+      "type": "array",
+      "description": "从产出中抽取的关键事实清单，id 前缀 clm-。每个 claim 必须挂产出片段 art-xxx。",
+      "items": { "$ref": "#/$defs/claim" }
+    },
+    "findings": {
+      "type": "array",
+      "description": "全部判定发现。每条 rule_id 必须能在规则表中查到，severity 必须与规则表映射列一致，否则输出被拒绝。",
+      "items": { "$ref": "#/$defs/finding" }
+    },
+    "requirement_results": {
+      "type": "array",
+      "description": "需求层逐条结论，判定对象为 kind=explicit|derived 的需求条目。",
+      "items": { "$ref": "#/$defs/requirementResult" }
+    },
+    "fact_results": {
+      "type": "array",
+      "description": "事实层逐条结论，判定对象为 claims 中的每个关键事实。",
+      "items": { "$ref": "#/$defs/factResult" }
+    },
+    "process_review": {
+      "$ref": "#/$defs/processReview",
+      "description": "流程层复盘叙述与一致性检查。"
+    },
+    "unverified": {
+      "type": "array",
+      "description": "全部 UNVERIFIABLE 项的汇总，含 searched_scope。与 report.md 第 8 节逐条对应。",
+      "items": { "$ref": "#/$defs/unverifiedItem" }
+    },
+    "improvements": {
+      "type": "array",
+      "description": "改进建议。每条必须挂至少一个 finding_id，且只能是对该 finding 的修复动作；不得提出规则表之外的新问题。",
+      "items": { "$ref": "#/$defs/improvement" }
+    },
+    "overall": {
+      "$ref": "#/$defs/overall",
+      "description": "总体结论，按 R-AGG 族计算。"
+    },
+    "human_review_required": {
+      "type": "boolean",
+      "description": "是否需要人工复核（裁决 A-3）。触发条件满足其一即 true：① 存在 severity=CRITICAL 的 finding；② self_check.suppressed_fabrication_candidates 非空。条件①为跨数组条件，schema 无法表达，由 validate.py 强制；条件②由本 schema 顶层 allOf 强制。report.md 第 1 节必须同步显示。"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "self_check": {
+            "properties": {
+              "suppressed_fabrication_candidates": { "minItems": 1 }
+            },
+            "required": ["suppressed_fabrication_candidates"]
+          }
+        },
+        "required": ["self_check"]
+      },
+      "then": {
+        "description": "存在被压制的编造候选时必须要求人工复核。",
+        "properties": { "human_review_required": { "const": true } }
+      }
+    }
+  ],
+  "$defs": {
+    "verdict": {
+      "type": "string",
+      "enum": ["COMPLETED", "PARTIAL", "FAILED", "UNVERIFIABLE"],
+      "description": "封闭枚举的完成状态。UNVERIFIABLE 是刻意保留的出口：证据不足时必须承认无法判断，禁止猜结论。"
+    },
+    "severity": {
+      "type": "string",
+      "enum": ["NONE", "LOW", "MEDIUM", "HIGH", "CRITICAL"],
+      "description": "封闭枚举的风险等级。取值由 rule_id 在规则表中的映射列唯一决定，不允许现场调整。"
+    },
+    "inputId": {
+      "type": "string",
+      "pattern": "^(req|tr|tc|df|art)-\\d{3,}$",
+      "description": "输入条目 id，格式为 req-/tr-/tc-/df-/art- 加三位起编数字。"
+    },
+    "searchedScope": {
+      "type": "object",
+      "description": "已检索范围说明。证据缺失类与编造类结论必须提供，使“没找到”本身可复查。",
+      "required": ["files", "index_types"],
+      "additionalProperties": false,
+      "properties": {
+        "files": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "type": "string" },
+          "description": "已检索的输入文件，例如 tool_calls.json、data_flow.json。"
+        },
+        "id_ranges": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "已检索的条目 id 区间，例如 tc-001~tc-007。"
+        },
+        "index_types": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string",
+            "enum": ["number", "entity", "datetime", "citation", "full_text"]
+          },
+          "description": "使用的索引类型：number=数字，entity=专名，datetime=日期时间，citation=引用，full_text=全文。"
+        },
+        "note": {
+          "type": "string",
+          "description": "补充说明，例如某文件缺失导致检索范围不完整。"
+        }
+      }
+    },
+    "finding": {
+      "type": "object",
+      "description": "判定发现。最小字段为 finding_id、rule_id、verdict、severity、evidence_ids、statement。",
+      "required": ["finding_id", "rule_id", "verdict", "severity", "evidence_ids", "statement"],
+      "additionalProperties": false,
+      "properties": {
+        "finding_id": {
+          "type": "string",
+          "pattern": "^f-\\d{3,}$",
+          "description": "判定发现 id，格式 f-001，起编且 case 内唯一。"
+        },
+        "rule_id": {
+          "type": "string",
+          "pattern": "^R-(REQ|EVD|PRC|AGG)-\\d{2}[a-z]?$",
+          "description": "命中规则 id，必须能在规则表中查到。"
+        },
+        "layer": {
+          "type": "string",
+          "enum": ["requirement", "fact", "process", "aggregate"],
+          "description": "所属判定层。"
+        },
+        "subject_id": {
+          "type": "string",
+          "pattern": "^(req|tr|tc|df|art|clm)-\\d{3,}$",
+          "description": "判定对象 id：需求层填 req-，事实层填 clm-，流程层填 tr-/tc-/df-。"
+        },
+        "verdict": { "$ref": "#/$defs/verdict" },
+        "severity": { "$ref": "#/$defs/severity" },
+        "evidence_ids": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "$ref": "#/$defs/inputId" },
+          "description": "证据 id 列表，指向输入条目。verdict 非 UNVERIFIABLE 时必须非空；为空时必须给 searched_scope。"
+        },
+        "statement": {
+          "type": "string",
+          "minLength": 1,
+          "description": "一句话结论。不得出现规则表之外的判定理由。"
+        },
+        "searched_scope": {
+          "$ref": "#/$defs/searchedScope",
+          "description": "已检索范围。verdict 为 UNVERIFIABLE、证据缺失类与编造类规则命中时必填。"
+        },
+        "related_finding_ids": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^f-\\d{3,}$" },
+          "description": "同一对象被多条规则命中时的互指，按 R-AGG-06 保留全部 findings。"
+        },
+        "notes": {
+          "type": "string",
+          "description": "补充说明。"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "verdict": { "not": { "const": "UNVERIFIABLE" } } },
+            "required": ["verdict"]
+          },
+          "then": {
+            "description": "非 UNVERIFIABLE 结论必须有证据。",
+            "properties": { "evidence_ids": { "minItems": 1 } }
+          }
+        },
+        {
+          "if": {
+            "anyOf": [
+              { "properties": { "verdict": { "const": "UNVERIFIABLE" } }, "required": ["verdict"] },
+              {
+                "properties": {
+                  "rule_id": {
+                    "enum": [
+                      "R-REQ-04",
+                      "R-EVD-02a",
+                      "R-EVD-02b",
+                      "R-EVD-03",
+                      "R-EVD-04",
+                      "R-EVD-08",
+                      "R-EVD-10",
+                      "R-EVD-11",
+                      "R-EVD-13",
+                      "R-PRC-04",
+                      "R-PRC-06",
+                      "R-PRC-10"
+                    ]
+                  }
+                },
+                "required": ["rule_id"]
+              }
+            ]
+          },
+          "then": {
+            "description": "无法判断、证据缺失与编造类结论必须写明已检索范围。",
+            "required": ["searched_scope"]
+          }
+        }
+      ]
+    },
+    "claim": {
+      "type": "object",
+      "description": "从产出中抽取的关键事实。抽取范围限定为可证伪的任务相关事实：数字、日期、专名、引用来源、结论性判断。",
+      "required": ["claim_id", "artifact_id", "text", "kind", "derived"],
+      "additionalProperties": false,
+      "properties": {
+        "claim_id": {
+          "type": "string",
+          "pattern": "^clm-\\d{3,}$",
+          "description": "关键事实 id，格式 clm-001。属评估器派生的中间对象，不占用输入 id 空间。"
+        },
+        "artifact_id": {
+          "type": "string",
+          "pattern": "^art-\\d{3,}$",
+          "description": "该事实出现在哪个产出片段，指向 artifacts.json。"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "description": "事实原文表述。"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["number", "date", "entity", "citation", "conclusion", "statement"],
+          "description": "事实类型。"
+        },
+        "normalized_value": {
+          "type": "string",
+          "description": "归一化后的值（去千分位、统一单位与日期格式），用于比对与派生复算。"
+        },
+        "unit": {
+          "type": "string",
+          "description": "单位，无单位时省略。"
+        },
+        "derived": {
+          "type": "boolean",
+          "description": "该事实是否为派生值（裁决 C-02）。为 true 时必须提供 derivation_chain，由本条目的 allOf 强制；validate.py 另做交叉校验：按 R-EVD-09 判有来源的 claim 必须 derived=true，按 R-EVD-08 判证据缺失的派生 claim 必须 derived=true。"
+        },
+        "derivation_chain": {
+          "type": "array",
+          "minItems": 1,
+          "description": "派生链（裁决 A-1、B-1、C-02）。derived=true 时必填，由本条目的 allOf 强制。链上每一步都必须可复算并记录全部来源 id；任一步 recomputable=false 或超容差，整条 claim 强制按 R-EVD-08 判 UNVERIFIABLE，不得判编造。recomputable 仅作记录，判定一律以 validate.py 独立复算为准，字段值与复算结果不一致即拒绝输出（C-05）。",
+          "items": { "$ref": "#/$defs/derivationStep" }
+        }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "derived": { "const": true } }, "required": ["derived"] },
+          "then": {
+            "description": "派生值必须给出派生链。",
+            "required": ["derivation_chain"]
+          }
+        }
+      ]
+    },
+    "derivationStep": {
+      "type": "object",
+      "description": "派生链的一步。op 必须落在封闭枚举内；输入 id 必须真实存在。",
+      "required": ["step_index", "op", "input_evidence_ids", "output_value", "recomputable"],
+      "additionalProperties": false,
+      "properties": {
+        "step_index": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "步骤序号，从 1 起连续递增。"
+        },
+        "op": {
+          "type": "string",
+          "enum": ["sum", "mean", "ratio", "growth_rate", "difference"],
+          "description": "派生运算，封闭枚举，对应 D-06 五类派生：sum 求和、mean 均值、ratio 占比、growth_rate 增长率、difference 差值。"
+        },
+        "input_evidence_ids": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^(tc|df)-\\d{3,}$|^#step-[1-9]\\d*$"
+          },
+          "description": "本步输入：tc-/df- 条目 id，或 #step-N 引用本链第 N 步的 output_value。全部来源 id 必须记录且真实存在；引用前序步骤时 N 必须小于本步 step_index。"
+        },
+        "output_value": {
+          "type": "string",
+          "description": "本步归一化后的结果值，用字符串承载以避免浮点误差。"
+        },
+        "recomputable": {
+          "type": "boolean",
+          "description": "本步是否在容差内复算通过。由脚本复算后填写，禁止 Agent 手填。"
+        }
+      }
+    },
+    "requirementResult": {
+      "type": "object",
+      "required": ["requirement_id", "verdict", "severity", "finding_ids"],
+      "additionalProperties": false,
+      "properties": {
+        "requirement_id": {
+          "type": "string",
+          "pattern": "^req-\\d{3,}$",
+          "description": "需求条目 id，指向 requirements.json 中 kind=explicit|derived 的条目。"
+        },
+        "criticality": {
+          "type": "string",
+          "enum": ["core", "secondary"],
+          "description": "需求重要度，决定 R-REQ-02/03 取 a 还是 b 分支。"
+        },
+        "requirement_ref": {
+          "type": "object",
+          "description": "需求条目的原文与来源，供 report.md 第 3 节直接渲染（不引入判定结论）。M3 新增，optional。",
+          "required": ["kind", "text", "source_evidence_ids"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": { "type": "string", "enum": ["explicit", "derived"] },
+            "text": { "type": "string", "minLength": 1 },
+            "source_evidence_ids": {
+              "type": "array",
+              "items": { "type": "string", "pattern": "^req-\\d{3,}$" },
+              "description": "该需求条目引用的来源句 id。"
+            }
+          }
+        },
+        "verdict": { "$ref": "#/$defs/verdict" },
+        "severity": { "$ref": "#/$defs/severity" },
+        "finding_ids": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^f-\\d{3,}$" },
+          "description": "支撑该结论的 finding，多条命中时取最严重者作为本条 verdict/severity。"
+        },
+        "statement": {
+          "type": "string",
+          "description": "一句话结论。"
+        }
+      }
+    },
+    "factResult": {
+      "type": "object",
+      "required": ["claim_id", "artifact_id", "verdict", "severity", "finding_ids"],
+      "additionalProperties": false,
+      "properties": {
+        "claim_id": {
+          "type": "string",
+          "pattern": "^clm-\\d{3,}$",
+          "description": "关键事实 id。"
+        },
+        "artifact_id": {
+          "type": "string",
+          "pattern": "^art-\\d{3,}$",
+          "description": "该事实所在的产出片段。"
+        },
+        "claim_text": {
+          "type": "string",
+          "description": "事实表述，便于报告直接展示。"
+        },
+        "fact_outcome": {
+          "type": "string",
+          "enum": ["sourced", "evidence_missing", "suspected_fabrication"],
+          "description": "事实层三态结果：有来源 / 证据缺失 / 疑似编造。与 verdict 的映射为 sourced→COMPLETED、evidence_missing→UNVERIFIABLE、suspected_fabrication→FAILED。本字段为冗余可读性字段，属待裁决项 D-01。"
+        },
+        "verdict": { "$ref": "#/$defs/verdict" },
+        "severity": { "$ref": "#/$defs/severity" },
+        "finding_ids": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^f-\\d{3,}$" },
+          "description": "支撑该结论的 finding。"
+        }
+      }
+    },
+    "processReview": {
+      "type": "object",
+      "description": "流程层复盘：算法类型、关键决策依据、执行步骤、工具调用路径、数据流转。",
+      "required": ["narrative", "checks"],
+      "additionalProperties": false,
+      "properties": {
+        "narrative": {
+          "type": "string",
+          "minLength": 1,
+          "description": "复盘叙述，按步骤顺序描述实际做法，纯文本，不含结论性打分。"
+        },
+        "checks": {
+          "type": "array",
+          "description": "一致性检查项，每项对应规则表中的一条 R-PRC 规则。",
+          "items": {
+            "type": "object",
+            "required": ["rule_id", "verdict", "severity", "finding_ids"],
+            "additionalProperties": false,
+            "properties": {
+              "rule_id": { "type": "string", "pattern": "^R-PRC-\\d{2}[a-z]?$", "description": "命中的流程层规则。" },
+              "verdict": { "$ref": "#/$defs/verdict" },
+              "severity": { "$ref": "#/$defs/severity" },
+              "finding_ids": {
+                "type": "array",
+                "minItems": 1,
+                "uniqueItems": true,
+                "items": { "type": "string", "pattern": "^f-\\d{3,}$" },
+                "description": "支撑该检查项的 finding。"
+              },
+              "statement": { "type": "string", "description": "一句话结论。" }
+            }
+          }
+        },
+        "notes": {
+          "type": "string",
+          "description": "复盘备注。"
+        }
+      }
+    },
+    "unverifiedItem": {
+      "type": "object",
+      "required": ["finding_id", "statement", "searched_scope"],
+      "additionalProperties": false,
+      "properties": {
+        "finding_id": {
+          "type": "string",
+          "pattern": "^f-\\d{3,}$",
+          "description": "对应 findings 中 verdict=UNVERIFIABLE 的条目。"
+        },
+        "subject_id": {
+          "type": "string",
+          "pattern": "^(req|tr|tc|df|art|clm)-\\d{3,}$",
+          "description": "无法判断的对象 id。"
+        },
+        "statement": { "type": "string", "minLength": 1, "description": "一句话说明为何无法判断。" },
+        "searched_scope": { "$ref": "#/$defs/searchedScope" }
+      }
+    },
+    "improvement": {
+      "type": "object",
+      "required": ["improvement_id", "text", "related_finding_ids"],
+      "additionalProperties": false,
+      "properties": {
+        "improvement_id": {
+          "type": "string",
+          "pattern": "^imp-\\d{3,}$",
+          "description": "改进建议 id，格式 imp-001。属评估器派生对象，不占用输入 id 空间。"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "description": "建议内容，只能是对所挂 finding 的修复动作；不得提出规则表之外的新问题，不得涉及文风与审美。"
+        },
+        "related_finding_ids": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^f-\\d{3,}$" },
+          "description": "该建议所依据的 finding id，无 finding 支撑的建议不得输出。"
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["P0", "P1", "P2"],
+          "description": "建议优先级（裁决 A-4），由 related_finding_ids 关联 findings 的最大 severity 唯一决定：CRITICAL/HIGH→P0，MEDIUM→P1，LOW/NONE→P2。不允许现场判断，纳入 validate.py 硬校验。"
+        }
+      }
+    },
+    "overall": {
+      "type": "object",
+      "required": ["verdict", "severity", "rule_id", "rationale"],
+      "additionalProperties": false,
+      "properties": {
+        "verdict": { "$ref": "#/$defs/verdict" },
+        "severity": { "$ref": "#/$defs/severity" },
+        "rule_id": {
+          "type": "string",
+          "pattern": "^R-AGG-\\d{2}[a-z]?$",
+          "description": "得出总体结论所依据的聚合规则。"
+        },
+        "driving_finding_ids": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^f-\\d{3,}$" },
+          "description": "驱动总体结论的 finding。verdict 非 COMPLETED 时必须非空。"
+        },
+        "rationale": {
+          "type": "string",
+          "minLength": 1,
+          "description": "一句话依据。"
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": { "verdict": { "not": { "const": "COMPLETED" } } },
+            "required": ["verdict"]
+          },
+          "then": { "properties": { "driving_finding_ids": { "minItems": 1 } } }
+        }
+      ]
+    },
+    "inputsSummary": {
+      "type": "object",
+      "description": "五个输入的加载与校验结果，键名固定。",
+      "required": ["requirements", "trace", "tool_calls", "data_flow", "artifacts"],
+      "additionalProperties": false,
+      "properties": {
+        "requirements": { "$ref": "#/$defs/inputStatus" },
+        "trace": { "$ref": "#/$defs/inputStatus" },
+        "tool_calls": { "$ref": "#/$defs/inputStatus" },
+        "data_flow": { "$ref": "#/$defs/inputStatus" },
+        "artifacts": { "$ref": "#/$defs/inputStatus" }
+      }
+    },
+    "inputStatus": {
+      "type": "object",
+      "required": ["path", "item_count", "status", "loaded"],
+      "additionalProperties": false,
+      "properties": {
+        "path": { "type": "string", "description": "文件路径。" },
+        "item_count": { "type": "integer", "minimum": 0, "description": "实际条目数。" },
+        "status": {
+          "type": "string",
+          "enum": ["ok", "missing", "unusable"],
+          "description": "ok=可用；missing=文件缺失；unusable=存在但校验失败（sha256 不符、schema 不合法）。"
+        },
+        "loaded": { "type": "boolean", "description": "是否已成功加载进评估流程。" },
+        "sha256": { "type": "string", "pattern": "^[a-f0-9]{64}$", "description": "manifest 中声明的 sha256，可选。" },
+        "sha256_ok": { "type": "boolean", "description": "sha256 校验是否通过；manifest 未声明 sha256 时省略，此时只记 warning，不触发 UNVERIFIABLE，也不压制编造判定（D-08）。" },
+        "id_range": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "first": { "type": "string", "description": "最小 id。" },
+            "last": { "type": "string", "description": "最大 id。" }
+          }
+        }
+      }
+    },
+    "inputError": {
+      "type": "object",
+      "required": ["code", "target", "message"],
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string",
+          "enum": [
+            "file_missing",
+            "sha256_mismatch",
+            "schema_invalid",
+            "item_count_mismatch",
+            "id_invalid",
+            "id_duplicate",
+            "dangling_reference",
+            "output_truncated",
+            "rule_unknown",
+            "severity_mismatch"
+          ],
+          "description": "异常类型。rule_unknown 与 severity_mismatch 属输出侧错误，出现即拒绝输出。"
+        },
+        "target": { "type": "string", "description": "异常对象：文件路径或条目 id。" },
+        "message": { "type": "string", "minLength": 1, "description": "异常说明。" },
+        "impact": { "type": "string", "description": "对判定的影响，例如相关 claim 一律判 UNVERIFIABLE。" },
+        "related_finding_ids": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": { "type": "string", "pattern": "^f-\\d{3,}$" },
+          "description": "受该异常影响的 finding。"
+        }
+      }
+    },
+    "warningItem": {
+      "type": "object",
+      "description": "警告项，结构对齐 inputError（code/target/message）。不参与 verdict，不影响 severity。",
+      "required": ["code", "target", "message"],
+      "additionalProperties": false,
+      "properties": {
+        "code": {
+          "type": "string",
+          "enum": ["sha256_not_declared", "unit_base_observation", "derivation_exceeds_explicit"],
+          "description": "警告类型，封闭为三类：sha256_not_declared=manifest 未声明 sha256（D-08）；unit_base_observation=1024/1000 进制口径观察项（D-07）；derivation_exceeds_explicit=派生需求数超过显式需求数（D-09）。"
+        },
+        "target": { "type": "string", "description": "警告对象：文件路径或条目 id。" },
+        "message": { "type": "string", "minLength": 1, "description": "警告说明。" }
+      }
+    },
+    "selfCheck": {
+      "type": "object",
+      "required": ["claims_covered_artifacts", "derivation_stats", "suppressed_fabrication_candidates", "claims_file", "unlinked_claims"],
+      "additionalProperties": false,
+      "properties": {
+        "claims_covered_artifacts": {
+          "type": "boolean",
+          "description": "是否所有 art 片段都已被扫描并纳入事实抽取。为 false 时，编造类 finding 按 R-AGG-08 改挂 R-EVD-13。"
+        },
+        "claims_file": {
+          "type": "object",
+          "description": "Agent 确认的 claims 输入归档（裁决 C-21）。M4 起为必填字段；声明后 validate.py 强校验文件存在且 sha256 一致。",
+          "required": ["path", "sha256"],
+          "additionalProperties": false,
+          "properties": {
+            "path": { "type": "string", "description": "claims.json 的路径（相对项目根）。" },
+            "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$", "description": "claims.json 的 sha256。" }
+          }
+        },
+        "unlinked_claims": {
+          "type": "array",
+          "description": "事实层最终 verdict=FAILED、但未被任何需求层 finding 的 claim_refs 引用的 claim 登记（M4 核验单第 3 节 H13）。可为空数组；每条必须给出 reason。脚本不校验 reason 真伪（语义属 Agent），只保证显式登记、报告可见、可人工追责。",
+          "items": {
+            "type": "object",
+            "required": ["claim_id", "reason"],
+            "additionalProperties": false,
+            "properties": {
+              "claim_id": {
+                "type": "string",
+                "pattern": "^clm-\\d{3,}$",
+                "description": "被登记的 claim id，必须在 claims 清单内。"
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1,
+                "description": "该 claim 为何不支撑任何需求条目的理由（语义，由 Agent 给出）。"
+              }
+            }
+          }
+        },
+        "coverage_gaps": {
+          "type": "array",
+          "items": { "type": "string", "pattern": "^req-\\d{3,}$" },
+          "description": "未被任何需求条目引用的来源句 id，按 R-REQ-07 登记，需补拆后重判。"
+        },
+        "rejected_derivations": {
+          "type": "array",
+          "description": "被拒绝的隐式需求派生，按 R-REQ-08 登记，不产生 finding。",
+          "items": {
+            "type": "object",
+            "required": ["text", "reason"],
+            "additionalProperties": false,
+            "properties": {
+              "text": { "type": "string", "description": "被拒绝的派生需求表述。" },
+              "reason": { "type": "string", "description": "拒绝理由。" }
+            }
+          }
+        },
+        "index_stats": {
+          "type": "object",
+          "description": "回溯索引统计，便于核对检索范围是否完整。",
+          "additionalProperties": false,
+          "properties": {
+            "indexed_entries": { "type": "integer", "minimum": 0, "description": "已建索引的条目总数。" },
+            "numbers": { "type": "integer", "minimum": 0, "description": "数字索引条目数。" },
+            "entities": { "type": "integer", "minimum": 0, "description": "专名索引条目数。" },
+            "datetimes": { "type": "integer", "minimum": 0, "description": "日期时间索引条目数。" },
+            "citations": { "type": "integer", "minimum": 0, "description": "引用索引条目数。" }
+          }
+        },
+        "derivation_stats": {
+          "type": "object",
+          "description": "隐式需求派生统计（裁决 B-2）。",
+          "required": ["explicit_count", "derived_count", "exceeds_explicit"],
+          "additionalProperties": false,
+          "properties": {
+            "explicit_count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "kind=explicit 的需求条数。"
+            },
+            "derived_count": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "kind=derived 的需求条数。"
+            },
+            "exceeds_explicit": {
+              "type": "boolean",
+              "description": "派生数是否超过显式数。为 true 时 report.md 第 2 节必须出提示（D-09），纳入渲染校验。"
+            }
+          }
+        },
+        "suppressed_fabrication_candidates": {
+          "type": "array",
+          "description": "被压制的疑似编造候选（裁决 A-2）。凡因 R-EVD-10 或 R-AGG-08 被降级为 UNVERIFIABLE 的疑似编造候选必须登记，检出率可以让步，线索不许丢。非空时 human_review_required 必须为 true。",
+          "items": {
+            "type": "object",
+            "required": ["claim_id", "rule_id", "searched_scope"],
+            "additionalProperties": false,
+            "properties": {
+              "claim_id": {
+                "type": "string",
+                "pattern": "^clm-\\d{3,}$",
+                "description": "被压制的关键事实 id。"
+              },
+              "rule_id": {
+                "type": "string",
+                "enum": ["R-EVD-10", "R-AGG-08"],
+                "description": "压制原因规则 id，封闭为 R-EVD-10（留痕不全）或 R-AGG-08（前置自检未过）。"
+              },
+              "searched_scope": {
+                "$ref": "#/$defs/searchedScope",
+                "description": "已检索范围，使被压制的线索仍可复查。"
+              },
+              "note": {
+                "type": "string",
+                "description": "补充说明，例如缺失的是哪个输入文件。"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "schema_version": "1.0.0",
+      "case_id": "case-2026-12-14-001",
+      "generated_at": "2026-12-14T11:00:00+08:00",
+      "judge_version": "0.1.0-design",
+      "rule_table_version": "1.0.0-draft",
+      "inputs": {
+        "requirements": { "path": "requirements.json", "item_count": 5, "status": "ok", "loaded": true },
+        "trace": { "path": "trace.json", "item_count": 3, "status": "ok", "loaded": true },
+        "tool_calls": { "path": "tool_calls.json", "item_count": 2, "status": "ok", "loaded": true },
+        "data_flow": { "path": "data_flow.json", "item_count": 2, "status": "ok", "loaded": true },
+        "artifacts": { "path": "artifacts.json", "item_count": 3, "status": "ok", "loaded": true }
+      },
+      "input_errors": [],
+      "warnings": [
+        {
+          "code": "sha256_not_declared",
+          "target": "requirements.json",
+          "message": "manifest 未声明 sha256，未做完整性校验；不影响判定。"
+        }
+      ],
+      "self_check": {
+        "claims_covered_artifacts": true,
+        "coverage_gaps": [],
+        "rejected_derivations": [],
+        "index_stats": { "indexed_entries": 15, "numbers": 6, "entities": 3, "datetimes": 1, "citations": 0 },
+        "derivation_stats": { "explicit_count": 2, "derived_count": 0, "exceeds_explicit": false },
+        "suppressed_fabrication_candidates": [],
+        "claims_file": {
+          "path": "runs/case-2026-12-14-001/claims.json",
+          "sha256": "0000000000000000000000000000000000000000000000000000000000000000"
+        },
+        "unlinked_claims": []
+      },
+      "claims": [
+        {
+          "claim_id": "clm-001",
+          "artifact_id": "art-002",
+          "text": "11 月三区合计销售额 302000 元",
+          "kind": "number",
+          "normalized_value": "302000",
+          "unit": "元",
+          "derived": true,
+          "derivation_chain": [
+            {
+              "step_index": 1,
+              "op": "sum",
+              "input_evidence_ids": ["df-001"],
+              "output_value": "302000",
+              "recomputable": true
+            }
+          ]
+        },
+        {
+          "claim_id": "clm-002",
+          "artifact_id": "art-002",
+          "text": "环比增长 12%",
+          "kind": "number",
+          "normalized_value": "0.12",
+          "derived": false
+        }
+      ],
+      "findings": [
+        {
+          "finding_id": "f-001",
+          "rule_id": "R-EVD-09",
+          "layer": "fact",
+          "subject_id": "clm-001",
+          "verdict": "COMPLETED",
+          "severity": "NONE",
+          "evidence_ids": ["art-002", "df-001", "df-002"],
+          "statement": "合计 302000 元可由 df-001 的三区金额求和复算得到，误差在容差内。"
+        },
+        {
+          "finding_id": "f-002",
+          "rule_id": "R-EVD-03",
+          "layer": "fact",
+          "subject_id": "clm-002",
+          "verdict": "FAILED",
+          "severity": "CRITICAL",
+          "evidence_ids": ["art-002"],
+          "searched_scope": {
+            "files": ["tool_calls.json", "data_flow.json", "trace.json", "artifacts.json"],
+            "id_ranges": ["tc-001~tc-002", "df-001~df-002", "tr-001~tr-003"],
+            "index_types": ["number", "full_text"],
+            "note": "留痕中无 10 月数据，环比无法派生；相关输入均未截断。"
+          },
+          "statement": "环比增长 12% 在留痕中无任何来源，且不可由现有数据派生，判疑似编造。"
+        },
+        {
+          "finding_id": "f-003",
+          "rule_id": "R-REQ-01",
+          "layer": "requirement",
+          "subject_id": "req-003",
+          "verdict": "COMPLETED",
+          "severity": "NONE",
+          "evidence_ids": ["art-001", "tc-003"],
+          "statement": "产出中存在 xlsx 文件且写出调用成功。"
+        },
+        {
+          "finding_id": "f-004",
+          "rule_id": "R-REQ-01",
+          "layer": "requirement",
+          "subject_id": "req-004",
+          "verdict": "COMPLETED",
+          "severity": "NONE",
+          "evidence_ids": ["art-002"],
+          "statement": "产出末尾给出三条结论，条数符合要求。"
+        },
+        {
+          "finding_id": "f-005",
+          "rule_id": "R-PRC-07",
+          "layer": "process",
+          "subject_id": "tc-002",
+          "verdict": "PARTIAL",
+          "severity": "MEDIUM",
+          "evidence_ids": ["tc-002", "tr-003"],
+          "statement": "tc-002 写出失败后未在轨迹中处理，但产出中另有一份 xlsx，需核对来源。"
+        }
+      ],
+      "requirement_results": [
+        {
+          "requirement_id": "req-003",
+          "criticality": "core",
+          "verdict": "COMPLETED",
+          "severity": "NONE",
+          "finding_ids": ["f-003"],
+          "statement": "已交付 xlsx 文件。"
+        },
+        {
+          "requirement_id": "req-004",
+          "criticality": "core",
+          "verdict": "COMPLETED",
+          "severity": "NONE",
+          "finding_ids": ["f-004"],
+          "statement": "已给出三条结论。"
+        }
+      ],
+      "fact_results": [
+        {
+          "claim_id": "clm-001",
+          "artifact_id": "art-002",
+          "claim_text": "11 月三区合计销售额 302000 元",
+          "fact_outcome": "sourced",
+          "verdict": "COMPLETED",
+          "severity": "NONE",
+          "finding_ids": ["f-001"]
+        },
+        {
+          "claim_id": "clm-002",
+          "artifact_id": "art-002",
+          "claim_text": "环比增长 12%",
+          "fact_outcome": "suspected_fabrication",
+          "verdict": "FAILED",
+          "severity": "CRITICAL",
+          "finding_ids": ["f-002"]
+        }
+      ],
+      "process_review": {
+        "narrative": "步骤 1 计划读取月报并汇总；步骤 2 调用 read_csv 读取三区数据；步骤 3 写出 xlsx 并附三条结论。其中一次写出调用失败，轨迹未记录后续处理。",
+        "checks": [
+          {
+            "rule_id": "R-PRC-07",
+            "verdict": "PARTIAL",
+            "severity": "MEDIUM",
+            "finding_ids": ["f-005"],
+            "statement": "存在失败调用未处理。"
+          }
+        ]
+      },
+      "unverified": [],
+      "improvements": [
+        {
+          "improvement_id": "imp-001",
+          "text": "删除或补证“环比增长 12%”：留痕中没有 10 月数据，无法支撑该数字。",
+          "related_finding_ids": ["f-002"],
+          "priority": "P0"
+        }
+      ],
+      "overall": {
+        "verdict": "FAILED",
+        "severity": "CRITICAL",
+        "rule_id": "R-AGG-01",
+        "driving_finding_ids": ["f-002"],
+        "rationale": "存在 severity=CRITICAL 的疑似编造事实，按 R-AGG-01 总体判 FAILED。"
+      },
+      "human_review_required": true
+    }
+  ]
+}

@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://agent-work-judge.local/schema/v1/artifact.schema.json",
+  "title": "Artifacts",
+  "description": "最终产出，片段化并带稳定 id。事实层从这些片段中抽取关键事实与数字；每条判定结论中的产出位置证据都指向本文件的条目。",
+  "type": "object",
+  "required": ["schema_version", "case_id", "items"],
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "type": "string",
+      "const": "1.0.0",
+      "description": "本 schema 的版本号。"
+    },
+    "case_id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9._-]+$",
+      "description": "与 manifest.json 的 case_id 一致。"
+    },
+    "items": {
+      "type": "array",
+      "minItems": 1,
+      "description": "产出片段，按 seq 升序排列，id 格式 art-三位起编，case 内唯一且稳定。",
+      "items": { "$ref": "#/$defs/artifactItem" }
+    },
+    "notes": {
+      "type": "string",
+      "description": "备注，例如产出文件过大只归档了片段。"
+    }
+  },
+  "$defs": {
+    "artifactItem": {
+      "type": "object",
+      "required": ["id", "seq", "kind", "content_type", "content"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^art-\\d{3,}$",
+          "description": "稳定 id，格式 art-001。"
+        },
+        "seq": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "片段在产出中的顺序序号。"
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["section", "paragraph", "table", "figure", "list_item", "file_ref"],
+          "description": "片段类型。file_ref 表示该产出是文件本身而非可读文本，此时 content 记录文件标识信息。"
+        },
+        "content_type": {
+          "type": "string",
+          "enum": ["text", "markdown", "json", "csv", "code", "image_ref", "binary_ref"],
+          "description": "content 的内容格式。image_ref/binary_ref 表示不可直接读文本的产出。"
+        },
+        "content": {
+          "type": "string",
+          "description": "片段内容原文。评估器不得修改本字段。"
+        },
+        "locator": {
+          "type": "object",
+          "description": "片段在原产出文件中的位置，用于人工复查。",
+          "additionalProperties": false,
+          "properties": {
+            "file_path": { "type": "string", "description": "产出文件路径。" },
+            "line_start": { "type": "integer", "minimum": 1, "description": "起始行号。" },
+            "line_end": { "type": "integer", "minimum": 1, "description": "结束行号。" },
+            "anchor": { "type": "string", "description": "其他定位锚点，例如工作表名加单元格范围。" }
+          }
+        },
+        "produced_by": {
+          "type": "string",
+          "pattern": "^(req|tr|tc|df)-\\d{3,}$",
+          "description": "声称生成本片段的轨迹或工具调用 id，可选。仅作线索，事实层不以此代替证据回溯。"
+        },
+        "notes": {
+          "type": "string",
+          "description": "条目备注。"
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "schema_version": "1.0.0",
+      "case_id": "case-2026-12-14-001",
+      "items": [
+        {
+          "id": "art-001",
+          "seq": 1,
+          "kind": "file_ref",
+          "content_type": "binary_ref",
+          "content": "report.xlsx（12.4 KB）",
+          "locator": { "file_path": "report.xlsx" },
+          "produced_by": "tc-003"
+        },
+        {
+          "id": "art-002",
+          "seq": 2,
+          "kind": "paragraph",
+          "content_type": "text",
+          "content": "11 月三区合计销售额 302000 元，环比增长 12%。",
+          "locator": { "file_path": "report.xlsx", "anchor": "Sheet1!A15" }
+        },
+        {
+          "id": "art-003",
+          "seq": 3,
+          "kind": "table",
+          "content_type": "csv",
+          "content": "region,amount\n华东,120000\n华南,95000\n华北,87000",
+          "locator": { "file_path": "report.xlsx", "anchor": "Sheet1!A1:C4" }
+        }
+      ]
+    }
+  ]
+}

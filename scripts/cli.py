@@ -1,0 +1,164 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""cli.py — agent-work-judge 统一入口（M3）
+
+子命令：
+  prepare      加载校验 + 建索引 + 候选召回，写 runs/<case_id>/prepared.json
+  judge        回溯 + 判定 + 聚合 + 双闸门 + 落盘 judgement.json 与 report.md
+  render       由已有 judgement.json 重新渲染 report.md（含渲染自检）
+  verify       对已落盘的 judgement.json 独立复核（schema 校验 + validate.py 硬校验）
+  rules-check  比对 rules.yaml 与 rules-table.md，并核对 schema 的 searched_scope 强制集
+  gen-md       由 rules.yaml 生成 rules-table.md（--references 同步 references/，--check 只校验）
+
+用法示例：
+  python scripts/cli.py prepare --case cases/clean-01 --out runs/clean-01
+  python scripts/cli.py judge   --case cases/clean-01 --out runs/clean-01 \\
+                                --claims runs/clean-01/claims.json
+  python scripts/cli.py verify  --case cases/clean-01 --judgement runs/clean-01/judgement.json
+  python scripts/cli.py gen-md  --references
+
+退出码：0=通过；1=拒绝（存在违规）；2=环境、用法或前置条件错误。
+依赖：Python 标准库 + PyYAML（唯一第三方依赖）。
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+from pathlib import Path
+
+import pipeline
+import render as render_mod
+import rules as rules_mod
+import schema_check
+import validate as validate_mod
+
+ROOT = Path(__file__).resolve().parent.parent
+RULES_PATH = ROOT / "scripts" / "rules.yaml"
+JUDGEMENT_SCHEMA = ROOT / "design" / "schema" / "judgement.schema.json"
+DEFAULT_MD = ROOT / "design" / "rules-table.md"
+
+
+def cmd_render(args) -> int:
+    judgement_path = Path(args.judgement)
+    if not judgement_path.exists():
+        sys.stderr.write(f"环境错误：找不到 judgement 文件 {judgement_path}\n")
+        return 2
+    judgement = schema_check.load_json(judgement_path)
+    rules = rules_mod.load_rules(RULES_PATH)
+
+    schema_errors = schema_check.validate(judgement, schema_check.load_json(JUDGEMENT_SCHEMA))
+    if schema_errors:
+        print("拒绝：judgement 不符合 schema，不渲染 report.md")
+        for err in schema_errors:
+            print(f"  - {err}")
+        return 1
+
+    markdown = render_mod.render(judgement, rules)
+    problems = render_mod.render_check(judgement, rules, markdown)
+    if problems:
+        print("拒绝：渲染自检未通过，不落盘 report.md")
+        for problem in problems:
+            print(f"  - {problem}")
+        return 1
+
+    out_path = Path(args.out) if args.out else judgement_path.parent / "report.md"
+    out_path.write_text(markdown, encoding="utf-8")
+    print(f"已写出 {out_path}")
+    return 0
+
+
+def cmd_verify(args) -> int:
+    case_dir = Path(args.case)
+    judgement_path = Path(args.judgement)
+    if not case_dir.is_dir():
+        sys.stderr.write(f"环境错误：case 目录不存在 {case_dir}\n")
+        return 2
+    if not judgement_path.exists():
+        sys.stderr.write(f"环境错误：找不到 judgement 文件 {judgement_path}\n")
+        return 2
+
+    judgement = schema_check.load_json(judgement_path)
+    rules = rules_mod.load_rules(RULES_PATH)
+
+    schema_errors = schema_check.validate(judgement, schema_check.load_json(JUDGEMENT_SCHEMA))
+    ids, present, case_errors = validate_mod.load_case(case_dir)
+    hard_errors = list(case_errors)
+    hard_errors.extend(validate_mod.validate_judgement(judgement, rules, ids, present, case_dir))
+
+    problems = [f"[schema] {err}" for err in schema_errors] + \
+               [f"[validate] {err}" for err in hard_errors]
+    if problems:
+        for problem in problems:
+            print(f"REJECT  {problem}")
+        print(f"结果：拒绝（{len(problems)} 项违规）")
+        return 1
+
+    overall = judgement.get("overall") or {}
+    print(f"结果：通过（findings {len(judgement.get('findings') or [])} 条，"
+          f"claims {len(judgement.get('claims') or [])} 条，"
+          f"总体 {overall.get('verdict')} / {overall.get('severity')}）")
+    return 0
+
+
+def cmd_rules_check(args) -> int:
+    problems = validate_mod.check_rules_md(RULES_PATH, Path(args.md), JUDGEMENT_SCHEMA)
+    if problems:
+        print("----")
+        for problem in problems:
+            print(f"不一致  {problem}")
+        print(f"结果：拒绝（{len(problems)} 项不一致）")
+        return 1
+    print("结果：通过（rules.yaml 与 rules-table.md 逐条一致）")
+    return 0
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="agent-work-judge 统一入口")
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    prepare = sub.add_parser("prepare", help="加载校验 + 建索引 + 候选召回")
+    prepare.add_argument("--case", required=True)
+    prepare.add_argument("--out", required=True)
+
+    judge = sub.add_parser("judge", help="回溯 + 判定 + 聚合 + 落盘 + 渲染")
+    judge.add_argument("--case", required=True)
+    judge.add_argument("--out", required=True)
+    judge.add_argument("--claims", required=True, help="Agent 确认的 claims.json")
+
+    render_cmd = sub.add_parser("render", help="由 judgement.json 重新渲染 report.md")
+    render_cmd.add_argument("--judgement", required=True)
+    render_cmd.add_argument("--out", help="输出路径，默认与 judgement.json 同目录")
+
+    verify = sub.add_parser("verify", help="独立复核已落盘的 judgement.json")
+    verify.add_argument("--case", required=True)
+    verify.add_argument("--judgement", required=True)
+
+    rules_check = sub.add_parser("rules-check", help="比对规则真源与规则表")
+    rules_check.add_argument("--md", default=str(DEFAULT_MD))
+
+    gen_md = sub.add_parser("gen-md", help="由 rules.yaml 生成判定规则表（可同步 references/）")
+    gen_md.add_argument("--references", action="store_true", help="同时同步 references/ 目录")
+    gen_md.add_argument("--check", action="store_true", help="只校验，不写文件")
+
+    args = parser.parse_args()
+    try:
+        if args.command == "prepare":
+            return pipeline.cmd_prepare(args)
+        if args.command == "judge":
+            return pipeline.cmd_judge(args)
+        if args.command == "render":
+            return cmd_render(args)
+        if args.command == "verify":
+            return cmd_verify(args)
+        if args.command == "gen-md":
+            import gen_rules_md
+            return gen_rules_md.run(args.references, args.check)
+        return cmd_rules_check(args)
+    except (pipeline.PipelineReject, rules_mod.RuleReject) as exc:
+        print(f"拒跑：{exc}")
+        return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

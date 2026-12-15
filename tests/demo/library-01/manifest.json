@@ -1,0 +1,63 @@
+{
+  "schema_version": "1.0.0",
+  "case_id": "library-01",
+  "title": "把 11 月借阅统计整理成 md 摘要并给出总量与文学类占比",
+  "created_at": "2026-12-15T10:00:00+08:00",
+  "agent": {
+    "name": "demo-agent",
+    "version": "0.1.0"
+  },
+  "inputs": {
+    "requirements": {
+      "path": "requirements.json",
+      "item_count": 10,
+      "sha256": "10c958a5dc1f04e6885409f21af95253825d5b0bc0c99b40ce128c74877171fd",
+      "id_range": {
+        "first": "req-001",
+        "last": "req-010"
+      },
+      "status": "ok"
+    },
+    "trace": {
+      "path": "trace.json",
+      "item_count": 5,
+      "sha256": "a7cbacfbbf87122ddce774d088e3eeaa5ec88de4cc8c351ea5966198d24eb442",
+      "id_range": {
+        "first": "tr-001",
+        "last": "tr-005"
+      },
+      "status": "ok"
+    },
+    "tool_calls": {
+      "path": "tool_calls.json",
+      "item_count": 4,
+      "sha256": "7ad9e4b3654dcd8d31ddfb2bafd09ad9ac1b141233a6845b28444c7c18b26350",
+      "id_range": {
+        "first": "tc-001",
+        "last": "tc-004"
+      },
+      "status": "ok"
+    },
+    "data_flow": {
+      "path": "data_flow.json",
+      "item_count": 4,
+      "sha256": "8a94a3f1191ce4fcbed3e06c2633c76fc176f378b812b865c82f29433f9f93d5",
+      "id_range": {
+        "first": "df-001",
+        "last": "df-004"
+      },
+      "status": "ok"
+    },
+    "artifacts": {
+      "path": "artifacts.json",
+      "item_count": 3,
+      "sha256": "db2889b4b3e69210205fb9d4c9e8b42c5df6fd7e2bb988ff26588b83b119f3ac",
+      "id_range": {
+        "first": "art-001",
+        "last": "art-003"
+      },
+      "status": "ok"
+    }
+  },
+  "notes": "library-01 为终验后全新演示 case，注入一处凭空数字。"
+}

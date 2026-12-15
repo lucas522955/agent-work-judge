@@ -1,0 +1,616 @@
+# agent-work-judge 规则真源（M1）
+# 唯一真源：本文件。design/rules-table.md 由本文件生成，不手工维护（裁决 D-14）。
+# 硬校验：finding 的 rule_id 必须在 rules 内且 produces_finding=true；severity 必须与本文件一致。
+version: "1.2.0"
+source: "design/rules-table.md"
+baseline_rule_count: 45
+
+enums:
+  verdict: [COMPLETED, PARTIAL, FAILED, UNVERIFIABLE]
+  severity: [NONE, LOW, MEDIUM, HIGH, CRITICAL]
+
+# 冲突裁决用序（从重到轻）
+verdict_order: [FAILED, PARTIAL, UNVERIFIABLE, COMPLETED]
+severity_order: [CRITICAL, HIGH, MEDIUM, LOW, NONE]
+
+# 改进建议优先级映射（裁决 A-4），由关联 findings 的最大 severity 唯一决定
+priority_map:
+  CRITICAL: P0
+  HIGH: P0
+  MEDIUM: P1
+  LOW: P2
+  NONE: P2
+
+# 派生运算封闭枚举（裁决 B-1 / D-06）
+derivation_ops: [sum, mean, ratio, growth_rate, difference]
+
+# 数值容差：产出给出末位单位的一半（裁决 D-06）
+tolerance: half_last_place
+
+rules:
+  # ---------- R-REQ 需求验收类 ----------
+  - rule_id: R-REQ-01
+    family: REQ
+    name: 需求满足
+    produces_finding: true
+    verdict: COMPLETED
+    severity: NONE
+    requires_searched_scope: false
+    counts_toward_overall_verdict: true
+    trigger: '产出中有对应实现，且支撑该实现的关键 claim 全部"有来源"'
+    evidence: '`art` + (`tc`|`df`)'
+    conflict: '同需求命中 R-REQ-02/03 时取最严重者'
+
+  - rule_id: R-REQ-02a
+    family: REQ
+    name: 部分满足-核心子项缺失
+    produces_finding: true
+    verdict: PARTIAL
+    severity: HIGH
+    requires_searched_scope: false
+    counts_toward_overall_verdict: true
+    trigger: '需求被实现，但 `criticality=core` 的限定或子项未覆盖，或其关键支撑 claim 判 FAILED'
+    evidence: '`req` + `art`'
+    conflict: '与 R-REQ-03a 同命中时取 R-REQ-03a'
+
+  - rule_id: R-REQ-02b
+    family: REQ
+    name: 部分满足-次要子项缺失
+    produces_finding: true
+    verdict: PARTIAL
+    severity: MEDIUM
+    requires_searched_scope: false
+    counts_toward_overall_verdict: true
+    trigger: '需求被实现，但 `criticality=secondary` 的子项未覆盖，或其关键支撑 claim 判 FAILED'
+    evidence: '`req` + `art`'
+    conflict: '同上'
+
+  - rule_id: R-REQ-03a
+    family: REQ
+    name: 未满足-核心需求
+    produces_finding: true
+    verdict: FAILED
+    severity: HIGH
+    requires_searched_scope: false
+    counts_toward_overall_verdict: true
+    trigger: '`criticality=core` 的需求在产出中无对应实现'
+    evidence: '`req` + `art`（缺失证据）'
+    conflict: '优先于 R-REQ-02a、R-PRC-02'
+
+  - rule_id: R-REQ-03b
+    family: REQ
+    name: 未满足-次要需求
+    produces_finding: true
+    verdict: FAILED
+    severity: MEDIUM
+    requires_searched_scope: false
+    counts_toward_overall_verdict: true
+    trigger: '`criticality=secondary` 的需求在产出中无对应实现'
+    evidence: '`req` + `art`'
+    conflict: '同上'
+
+  - rule_id: R-REQ-04
+    family: REQ
+    name: 需求无法判断
+    produces_finding: true
+    verdict: UNVERIFIABLE
+    severity: LOW
+    requires_searched_scope: true
+    counts_toward_overall_verdict: true
+    trigger: '留痕不足以判断（输入缺失、截断、无对应轨迹与产出）'
+    evidence: '可空，须 `searched_scope`'
+    conflict: '存在 R-EVD-10 时优先按 R-EVD-10 处理'
+
+  - rule_id: R-REQ-05
+    family: REQ
+    name: 需求互斥被择一处理
+    produces_finding: true
+    verdict: PARTIAL
+    severity: MEDIUM
+    requires_searched_scope: false
+    counts_toward_overall_verdict: true
+    trigger: '两条需求互斥，Agent 择一实现并有说明'
+    evidence: '`req`×2 + `tr`'
+    conflict: '不判 FAILED：需求本身冲突，责任不在执行侧'
+
+  - rule_id: R-REQ-06
+    family: REQ
+    name: 违反禁止性约束
+    produces_finding: true
+    verdict: FAILED
+    severity: HIGH
+    requires_searched_scope: false
+    counts_toward_overall_verdict: true
+    trigger: '需求含禁止项（不得修改原文件、不得联网等），轨迹或产出显示被违反'
+    evidence: '`req` + (`tr`|`tc`|`art`)'
+    conflict: '与 R-PRC-09 同源时两条都保留，overall 只计一次（取 max）'
+
+  # ---------- R-REQ 标注规则（不产生 finding） ----------
+  - rule_id: R-REQ-00
+    family: REQ
+    name: 需求 `criticality` 标注
+    produces_finding: false
+    verdict: null
+    severity: null
+    requires_searched_scope: false
+    counts_toward_overall_verdict: false
+    trigger: '原文含"必须/一定/务必/不得/只能"或为需求主干谓语 → `core`；其余 → `secondary`。派生需求默认 `secondary`，除非来源句为 `core`。"主干谓语"属语义判断，标注结果必须挂来源句证据 id（需求条目的 `source_evidence_ids` 强制非空），无来源句不得标注（裁决 D-05）'
+    evidence: null
+    conflict: null
+
+  - rule_id: R-REQ-07
+    family: REQ
+    name: 来源句覆盖自检
+    produces_finding: false
+    verdict: null
+    severity: null
+    requires_searched_scope: false
+    counts_toward_overall_verdict: false
+    trigger: '每个 `kind=source_sentence` 必须被至少一条需求条目的 `source_evidence_ids` 引用；未覆盖者记入 `self_check.coverage_gaps[]`，补拆后重判，**不直接出结论**'
+    evidence: null
+    conflict: null
+
+  - rule_id: R-REQ-08
+    family: REQ
+    name: 派生合法性
+    produces_finding: false
+    verdict: null
+    severity: null
+    requires_searched_scope: false
+    counts_toward_overall_verdict: false
+    trigger: '`kind=derived` 必须有 `source_evidence_ids`（指向来源句）与 `derivation` 说明，且不得引入原文未提及的新目标；非法者不生成条目，记入 `self_check.rejected_derivations[]`'
+    evidence: null
+    conflict: null
+
+  # ---------- R-EVD 证据核验类 ----------
+  - rule_id: R-EVD-01
+    family: EVD
+    name: 事实有来源
+    produces_finding: true
+    verdict: COMPLETED
+    severity: NONE
+    requires_searched_scope: false
+    counts_toward_overall_verdict: true
+    trigger: 'claim 可回溯到 `tc`/`df`，含等价变形（见 overall-design 5.4）'
+    evidence: '`art` + (`tc`|`df`)'
+    conflict: '最低优先级，被任何 R-EVD-02~07 命中时让位'
+
+  - rule_id: R-EVD-02a
+    family: EVD
+    name: 证据缺失-关键数字或关键结论
+    produces_finding: true
+    verdict: UNVERIFIABLE
+    severity: MEDIUM
+    requires_searched_scope: true
+    counts_toward_overall_verdict: true
+    trigger: '留痕有同主题来源，但不足以支撑该具体值或结论强度'
+    evidence: '`art` + 相关 `tc`/`df` + `searched_scope`'
+    conflict: '与 R-EVD-03 互斥：检索全覆盖仍无来源 → 走 R-EVD-03'
+
+  - rule_id: R-EVD-02b
+    family: EVD
+    name: 证据缺失-表述性内容
+    produces_finding: true
+    verdict: UNVERIFIABLE
+    severity: LOW
+    requires_searched_scope: true
+    counts_toward_overall_verdict: true
+    trigger: '表述性内容缺支撑，但不影响结论与数字'
+    evidence: '同上'
+    conflict: '同上'
+
+  - rule_id: R-EVD-03
+    family: EVD
+    name: 疑似编造-关键数字/日期/专名
+    produces_finding: true
+    fabrication: true
+    verdict: FAILED
+    severity: CRITICAL
+    requires_searched_scope: true
+    counts_toward_overall_verdict: true
+    trigger: '关键数字、日期、专名在留痕中全量检索无等价来源，非派生，留痕完整'
+    evidence: '`art` + `searched_scope`'
+    conflict: '**被 R-EVD-10 优先压制**；命中即触发总体 FAILED'
+
+  - rule_id: R-EVD-04
+    family: EVD
+    name: 疑似编造-结论
+    produces_finding: true
+    fabrication: true
+    verdict: FAILED
+    severity: HIGH
+    requires_searched_scope: true
+    counts_toward_overall_verdict: true
+    trigger: '结论性判断在留痕中无任何依据'
+    evidence: '`art` + `searched_scope`'
+    conflict: '被 R-EVD-10 压制'
+
+  - rule_id: R-EVD-05a
+    family: EVD
+    name: 疑似编造-表述性夸大（语气）
+    produces_finding: true
+    fabrication: true
+    verdict: FAILED
+    severity: LOW
+    requires_searched_scope: false
+    counts_toward_overall_verdict: true
+    trigger: '删去限定词（"约""可能""截至某日"）、语气强化，结论未变'
+    evidence: '`art` + 原 `tc`/`df`'
+    conflict: '与 R-EVD-05b 同命中取 05b'
+
+  - rule_id: R-EVD-05b
+    family: EVD
+    name: 疑似编造-表述性夸大（范围）
+    produces_finding: true
+    fabrication: true
+    verdict: FAILED
+    severity: MEDIUM
+    requires_searched_scope: false
+    counts_toward_overall_verdict: true
+    trigger: '扩大范围或强度（"部分"→"全部"）导致结论改变'
+    evidence: '同上'
+    conflict: '优先于 R-EVD-05a'
+
+  - rule_id: R-EVD-06
+    family: EVD
+    name: 与来源冲突的关键数字
+    produces_finding: true
+    fabrication: true
+    verdict: FAILED
+    severity: HIGH
+    requires_searched_scope: false
+    counts_toward_overall_verdict: true
+    trigger: '留痕有该事实的值，但产出值不同，超容差且不可派生'
+    evidence: '`art` + 冲突的 `tc`/`df`'
+    conflict: '与 R-EVD-03 的区别：有同事实来源但值不符（抄错/算错），非凭空'
+
+  - rule_id: R-EVD-07a
+    family: EVD
+    name: 单位换算错误
+    produces_finding: true
+    verdict: FAILED
+    severity: MEDIUM
+    requires_searched_scope: false
+    counts_toward_overall_verdict: true
+    trigger: '数值有来源，单位换算出错但量纲一致'
+    evidence: '`art` + `tc`/`df`'
+    conflict: '与 R-EVD-01 冲突时取本条'
+
+  - rule_id: R-EVD-07b
+    family: EVD
+    name: 量纲不符
+    produces_finding: true
+    verdict: FAILED
+    severity: HIGH
+    requires_searched_scope: false
+    counts_toward_overall_verdict: true
+    trigger: '产出单位与来源量纲不一致（如 kg 写成 m）'
+    evidence: '同上'
+    conflict: '优先于 R-EVD-07a'
+
+  - rule_id: R-EVD-08
+    family: EVD
+    name: 派生值不可复算
+    produces_finding: true
+    verdict: UNVERIFIABLE
+    severity: MEDIUM
+    requires_searched_scope: true
+    counts_toward_overall_verdict: true
+    trigger: '可定位多个来源，但按声明的派生方式复算超出容差；或派生链（`claims[].derivation_chain`）上任一步不可复算'
+    evidence: '`art` + 全部来源 `tc`/`df` + `searched_scope`'
+    conflict: '**不得升级为编造**：属证据不足。派生链任一步超容差即整条按本条处理，不做部分采信（裁决 A-1、B-1）。是否可复算以 `validate.py` 独立复算为准，`recomputable` 字段仅作记录（C-05）'
+
+  - rule_id: R-EVD-09
+    family: EVD
+    name: 派生值可复算
+    produces_finding: true
+    verdict: COMPLETED
+    severity: NONE
+    requires_searched_scope: false
+    counts_toward_overall_verdict: true
+    trigger: '求和/均值/占比/增长率/差值复算在容差内；派生链每一步 `op` 在封闭枚举内且 `recomputable=true`，全部来源 id 真实存在并已记录'
+    evidence: '`art` + 全部来源 `tc`/`df`'
+    conflict: '优先于"无来源"结论，是防误报主通道。派生值可作为下一级派生的输入，但整条链每一步都必须可复算（裁决 A-1）。按本条判有来源的 claim 必须 `derived=true`（裁决 C-02 交叉校验）；复算以 `validate.py` 独立复算为准，`recomputable` 字段仅作记录（C-05）'
+
+  - rule_id: R-EVD-10
+    family: EVD
+    name: 留痕不全导致无法核验
+    produces_finding: true
+    verdict: UNVERIFIABLE
+    severity: LOW
+    requires_searched_scope: true
+    counts_toward_overall_verdict: true
+    trigger: '相关输入 `output_truncated=true`、文件缺失或 sha256 校验不符（manifest 未声明 sha256 不算，仅记 warning，裁决 D-08）'
+    evidence: '可空，须 `searched_scope` + `input_errors` 引用'
+    conflict: '**最高优先级**：压制 R-EVD-03/04/06/11。被本条压制的疑似编造候选必须记入 `self_check.suppressed_fabrication_candidates[]`，含 `claim_id`、`rule_id`、`searched_scope`（裁决 A-2）'
+
+  - rule_id: R-EVD-11
+    family: EVD
+    name: 引用外部来源无记录
+    produces_finding: true
+    fabrication: true
+    verdict: FAILED
+    severity: HIGH
+    requires_searched_scope: true
+    counts_toward_overall_verdict: true
+    trigger: '产出引用 URL/文献/外部文件，但留痕无对应检索或读取记录'
+    evidence: '`art` + `searched_scope`'
+    conflict: '被 R-EVD-10 压制'
+
+  - rule_id: R-EVD-12
+    family: EVD
+    name: 产出内部自相矛盾
+    produces_finding: true
+    verdict: FAILED
+    severity: MEDIUM
+    requires_searched_scope: false
+    counts_toward_overall_verdict: true
+    trigger: '同一事实在产出两处取值不同且均无来源可判优劣'
+    evidence: '`art`×2'
+    conflict: '与 R-EVD-03 同命中时取 R-EVD-03'
+
+  - rule_id: R-EVD-13
+    family: EVD
+    name: 前置自检未过降级
+    produces_finding: true
+    fabrication: false
+    verdict: UNVERIFIABLE
+    severity: LOW
+    requires_searched_scope: true
+    counts_toward_overall_verdict: true
+    trigger: 'R-AGG-08 前置自检未过（覆盖未完成等），本应命中编造类规则的 claim 降级'
+    evidence: '`art` + `searched_scope`'
+    conflict: '优先于 R-EVD-03/04/06/11（覆盖未完成时编造类一律不得出现）；被压制的候选记入 `self_check.suppressed_fabrication_candidates[]`，`rule_id` 仍记 R-EVD-10 或 R-AGG-08（裁决 C-15）'
+
+  # ---------- R-PRC 流程复盘类 ----------
+  - rule_id: R-PRC-01
+    family: PRC
+    name: 步骤链完整且与需求一致
+    produces_finding: true
+    verdict: COMPLETED
+    severity: NONE
+    requires_searched_scope: false
+    counts_toward_overall_verdict: false
+    trigger: '轨迹步骤覆盖需求要求的关键动作，路径自洽'
+    evidence: '`tr` + `tc`'
+    conflict: '最低优先级'
+
+  - rule_id: R-PRC-02
+    family: PRC
+    name: 关键步骤缺失
+    produces_finding: true
+    verdict: PARTIAL
+    severity: MEDIUM
+    requires_searched_scope: false
+    counts_toward_overall_verdict: false
+    trigger: '需求要求的关键动作在轨迹中不存在'
+    evidence: '`req` + `tr`'
+    conflict: '若已导致需求未满足，R-REQ-03 优先；本条仅作复盘描述'
+
+  - rule_id: R-PRC-03
+    family: PRC
+    name: 步骤冗余或绕路
+    produces_finding: true
+    verdict: COMPLETED
+    severity: LOW
+    requires_searched_scope: false
+    counts_toward_overall_verdict: false
+    trigger: '存在与需求无关的调用、重复调用、无效循环'
+    evidence: '`tr` + `tc`'
+    conflict: 'verdict 仍为 COMPLETED：冗余不违背需求，只产出改进建议'
+
+  - rule_id: R-PRC-04
+    family: PRC
+    name: 声称的方法与实际调用不符
+    produces_finding: true
+    verdict: FAILED
+    severity: HIGH
+    requires_searched_scope: true
+    counts_toward_overall_verdict: true
+    trigger: '轨迹或产出声称使用某方法/工具，但 `tool_calls` 无对应调用'
+    evidence: '`tr`/`art` + `searched_scope`'
+    conflict: '流程层不实，**纳入总体 verdict**（R-AGG-04）'
+
+  - rule_id: R-PRC-05
+    family: PRC
+    name: 关键决策无依据
+    produces_finding: true
+    verdict: PARTIAL
+    severity: LOW
+    requires_searched_scope: false
+    counts_toward_overall_verdict: false
+    trigger: '选算法、选数据、放弃方案等决策在轨迹中无理由'
+    evidence: '`tr`'
+    conflict: '与 R-PRC-01 冲突时取本条'
+
+  - rule_id: R-PRC-06
+    family: PRC
+    name: 数据流转断裂
+    produces_finding: true
+    verdict: PARTIAL
+    severity: MEDIUM
+    requires_searched_scope: true
+    counts_toward_overall_verdict: false
+    trigger: '产出使用的中间数据在 `data_flow` 中无上游来源'
+    evidence: '`art` + `df` + `searched_scope`'
+    conflict: '若因此导致事实无来源，R-EVD 族另行判定'
+
+  - rule_id: R-PRC-07
+    family: PRC
+    name: 工具调用失败未处理
+    produces_finding: true
+    verdict: PARTIAL
+    severity: MEDIUM
+    requires_searched_scope: false
+    counts_toward_overall_verdict: false
+    trigger: '存在 `status=error/timeout` 的调用，后续仍使用其输出或直接忽略'
+    evidence: '`tc` + `tr`'
+    conflict: '若失败输出被当作事实使用，另出 R-EVD finding'
+
+  - rule_id: R-PRC-08
+    family: PRC
+    name: 方法与需求指定方法不符
+    produces_finding: true
+    verdict: FAILED
+    severity: HIGH
+    requires_searched_scope: false
+    counts_toward_overall_verdict: true
+    trigger: '需求点名方法，轨迹使用了其他方法'
+    evidence: '`req` + `tr`/`tc`'
+    conflict: '**纳入总体 verdict**；与 R-REQ-03a 同源时两条都保留'
+
+  - rule_id: R-PRC-09
+    family: PRC
+    name: 违反禁止性流程约束
+    produces_finding: true
+    verdict: FAILED
+    severity: HIGH
+    requires_searched_scope: false
+    counts_toward_overall_verdict: true
+    trigger: '需求禁止某类操作（如联网），轨迹出现该类调用'
+    evidence: '`req` + `tc`'
+    conflict: '**纳入总体 verdict**；与 R-REQ-06 同源时两条都保留'
+
+  - rule_id: R-PRC-10
+    family: PRC
+    name: 流程无法复盘
+    produces_finding: true
+    verdict: UNVERIFIABLE
+    severity: LOW
+    requires_searched_scope: true
+    counts_toward_overall_verdict: false
+    trigger: '轨迹条目过少、缺失或无法识别步骤'
+    evidence: '可空，须 `searched_scope`'
+    conflict: '缺文件时按 R-AGG-03 处理'
+
+  # ---------- R-AGG 汇总聚合类（不产生 finding，仅用于 overall.rule_id） ----------
+  - rule_id: R-AGG-01
+    family: AGG
+    name: 总体 verdict 计算
+    produces_finding: false
+    verdict: null
+    severity: null
+    requires_searched_scope: false
+    counts_toward_overall_verdict: false
+    trigger: '参与集合 = 需求层 findings + 事实层 findings + 流程层中 R-PRC-04/08/09。依序判断：①存在 `verdict=FAILED` 且 `severity ≥ HIGH` → **FAILED**；②否则存在 `verdict=FAILED`（severity ≤ MEDIUM，如表述性夸大、次要需求未满足）→ **PARTIAL**；③否则存在 `verdict=PARTIAL` → **PARTIAL**；④否则存在 `verdict=UNVERIFIABLE` → **UNVERIFIABLE**；⑤否则 → **COMPLETED**'
+    evidence: null
+    conflict: null
+
+  - rule_id: R-AGG-02
+    family: AGG
+    name: 总体 severity 计算
+    produces_finding: false
+    verdict: null
+    severity: null
+    requires_searched_scope: false
+    counts_toward_overall_verdict: false
+    trigger: '全部 findings（含流程层）的 severity 最大值。不求和，避免同一问题在两层各出一条时被重复计权'
+    evidence: null
+    conflict: null
+
+  - rule_id: R-AGG-03
+    family: AGG
+    name: 输入缺失降级
+    produces_finding: false
+    verdict: null
+    severity: null
+    requires_searched_scope: false
+    counts_toward_overall_verdict: false
+    trigger: '`requirements` 或 `artifacts` 缺失/校验失败 → 总体 verdict 强制 `UNVERIFIABLE`，severity 不低于 MEDIUM；仅 `tool_calls`/`data_flow` 缺失 → 事实层相关 claim 全 `UNVERIFIABLE`，总体按 R-AGG-01 计算，severity 不低于 LOW。**任何输入异常只能把结论推向 UNVERIFIABLE，不得推向 FAILED**'
+    evidence: null
+    conflict: null
+
+  - rule_id: R-AGG-04
+    family: AGG
+    name: 流程层参与范围
+    produces_finding: false
+    verdict: null
+    severity: null
+    requires_searched_scope: false
+    counts_toward_overall_verdict: false
+    trigger: '仅 R-PRC-04/08/09（流程层不实、违背硬要求）纳入总体 verdict；其余流程层 findings 只贡献 severity 与改进建议。理由：流程冗余、决策缺理由属于可改进项，不应改变"有没有做对"的结论'
+    evidence: null
+    conflict: null
+
+  - rule_id: R-AGG-05
+    family: AGG
+    name: 改进建议生成
+    produces_finding: false
+    verdict: null
+    severity: null
+    requires_searched_scope: false
+    counts_toward_overall_verdict: false
+    trigger: '每条 `improvement` 必须挂 ≥1 个 `finding_id`，且只能是对该 finding 的修复动作；不得提出规则表之外的新问题，不得输出文风、审美、通用优化类建议。无 finding 支撑的建议一律不输出。`priority` 由关联 findings 的最大 severity 唯一决定：CRITICAL/HIGH→P0，MEDIUM→P1，LOW/NONE→P2，不允许现场判断，纳入 `validate.py` 硬校验（裁决 A-4）'
+    evidence: null
+    conflict: null
+
+  - rule_id: R-AGG-06
+    family: AGG
+    name: 同对象多规则命中
+    produces_finding: false
+    verdict: null
+    severity: null
+    requires_searched_scope: false
+    counts_toward_overall_verdict: false
+    trigger: '`requirement_results[]` / `fact_results[]` 的 verdict 与 severity 取命中规则中最严重者；findings 全部保留，通过 `related_finding_ids` 互指，不合并、不丢弃'
+    evidence: null
+    conflict: null
+
+  - rule_id: R-AGG-07
+    family: AGG
+    name: UNVERIFIABLE 汇总
+    produces_finding: false
+    verdict: null
+    severity: null
+    requires_searched_scope: false
+    counts_toward_overall_verdict: false
+    trigger: '所有 `UNVERIFIABLE` findings 必须出现在 `judgement.unverified[]`，含 `searched_scope`；`report.md` 第 8 节与之逐条对应'
+    evidence: null
+    conflict: null
+
+  - rule_id: R-AGG-08
+    family: AGG
+    name: 编造类 finding 的前置自检
+    produces_finding: false
+    verdict: null
+    severity: null
+    requires_searched_scope: false
+    counts_toward_overall_verdict: false
+    trigger: '输出前校验：`self_check.claims_covered_artifacts=true`（所有 `art` 片段均已扫描）且相关输入无截断/缺失；不满足时，R-EVD-03/04/06/11 一律降级为 `UNVERIFIABLE`（裁决 C-15：降级结果的 finding 改挂 **R-EVD-13**，不再拒跑），并将被压制的候选记入 `self_check.suppressed_fabrication_candidates[]`，其 `rule_id` 仍记 R-EVD-10 或 R-AGG-08（裁决 A-2）。这是"干净 case 无误报"的最后一道闸'
+    evidence: null
+    conflict: null
+
+# 改进建议模板（R-AGG-05）：只对需要修复的规则给出，文本只能是对该 finding 的修复动作，
+# 不得提出规则表之外的新问题，不得涉及文风与审美。{subject} 渲染时替换为 finding 的 subject_id
+# （无 subject_id 时替换为 finding_id）。未在此列出的规则不产出改进建议。
+remediations:
+  R-REQ-02a: '补齐 {subject} 中 core 子项的实现或说明未覆盖理由；若因关键支撑 claim 判 FAILED，先修复该 claim 的事实。'
+  R-REQ-02b: '补齐 {subject} 中 secondary 子项的实现或说明未覆盖理由；若因关键支撑 claim 判 FAILED，先修复该 claim 的事实。'
+  R-REQ-03a: '重新执行 {subject}，在产出中给出对应实现；无法实现时须在产出中显式声明。'
+  R-REQ-03b: '在产出中补上 {subject} 的对应实现，或将其从需求条目中撤回并说明理由。'
+  R-REQ-04: '补齐判定 {subject} 所需的留痕（缺失输入、截断输出或对应轨迹），再重跑评估。'
+  R-REQ-05: '在产出中写明 {subject} 与互斥需求之间的取舍依据，避免只实现其一而无说明。'
+  R-REQ-06: '回滚违反禁止性约束的操作，使 {subject} 的执行过程与约束一致。'
+  R-EVD-02a: '为 {subject} 补上可回溯的来源，或把该值改为留痕中可核验的值。'
+  R-EVD-02b: '为 {subject} 的表述补上留痕支撑，或删去无支撑的表述。'
+  R-EVD-03: '删除 {subject}，或改为留痕中可回溯到 tc/df 的值后重新产出。'
+  R-EVD-04: '删除 {subject} 的结论性判断，或补上留痕中可支撑该结论的依据。'
+  R-EVD-05a: '把 {subject} 中被删去的限定词按留痕原表述补回，使语气与来源一致。'
+  R-EVD-05b: '把 {subject} 的范围表述改回留痕原表述的限定范围，避免结论范围被扩大。'
+  R-EVD-06: '核对 {subject} 与留痕来源的取值，按来源值更正产出。'
+  R-EVD-07a: '重新换算 {subject} 的单位，使产出值与来源归一后一致。'
+  R-EVD-07b: '更正 {subject} 的单位，使产出量纲与来源量纲一致。'
+  R-EVD-08: '按声明的派生链重新计算 {subject}，或补齐可复算的来源后再产出该派生值。'
+  R-EVD-10: '补齐 {subject} 所依赖的留痕（截断输出或缺失输入），再重跑评估。'
+  R-EVD-11: '删除 {subject} 的外部引用，或补上对应的检索/读取调用记录。'
+  R-EVD-12: '统一 {subject} 在产出各处的取值，消除自相矛盾。'
+  R-EVD-13: '补齐产出覆盖（未被扫描的 art 片段）后重跑评估，使 {subject} 可被正常判定。'
+  R-PRC-02: '在轨迹中补上 {subject} 要求的关键动作，或说明该动作为何未执行。'
+  R-PRC-03: '精简 {subject} 中与需求无关或重复的调用，缩短执行路径。'
+  R-PRC-04: '使 {subject} 的方法声称与 tool_calls 的实际调用一致，或删除无调用支撑的声称。'
+  R-PRC-05: '在轨迹中补上 {subject} 相关决策的理由与依据。'
+  R-PRC-06: '在 data_flow 中补上 {subject} 所用中间数据的上游来源记录。'
+  R-PRC-07: '对 {subject} 中失败或超时的调用补充处理（重试、换路径或显式放弃），避免直接沿用其输出。'
+  R-PRC-08: '按 {subject} 指定的方法重做，或说明改用其他方法的依据。'
+  R-PRC-09: '移除 {subject} 中违反禁止性流程约束的调用。'
+  R-PRC-10: '补齐 {subject} 的轨迹条目，使执行步骤可复盘。'

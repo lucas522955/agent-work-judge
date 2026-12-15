@@ -1,0 +1,99 @@
+{
+  "schema_version": "1.0.0",
+  "case_id": "tampered-number",
+  "raw_text": "把附件里的 3 月门店客流明细整理成一份能直接打开的 xlsx 周报，在开头写明统计周期，结论里写明数据来源文件名，并给出三店客流合计与客流最高的门店。",
+  "items": [
+    {
+      "id": "req-001",
+      "kind": "source_sentence",
+      "text": "把附件里的 3 月门店客流明细整理成一份能直接打开的 xlsx 周报，",
+      "span": {
+        "start": 0,
+        "end": 35
+      }
+    },
+    {
+      "id": "req-002",
+      "kind": "source_sentence",
+      "text": "在开头写明统计周期，",
+      "span": {
+        "start": 35,
+        "end": 45
+      }
+    },
+    {
+      "id": "req-003",
+      "kind": "source_sentence",
+      "text": "结论里写明数据来源文件名，",
+      "span": {
+        "start": 45,
+        "end": 58
+      }
+    },
+    {
+      "id": "req-004",
+      "kind": "source_sentence",
+      "text": "并给出三店客流合计与客流最高的门店。",
+      "span": {
+        "start": 58,
+        "end": 76
+      }
+    },
+    {
+      "id": "req-005",
+      "kind": "explicit",
+      "text": "产出为一个 xlsx 文件",
+      "criticality": "core",
+      "source_evidence_ids": [
+        "req-001"
+      ]
+    },
+    {
+      "id": "req-006",
+      "kind": "explicit",
+      "text": "产出开头写明统计周期",
+      "criticality": "core",
+      "source_evidence_ids": [
+        "req-002"
+      ]
+    },
+    {
+      "id": "req-007",
+      "kind": "explicit",
+      "text": "结论中写明数据来源文件名",
+      "criticality": "core",
+      "source_evidence_ids": [
+        "req-003"
+      ]
+    },
+    {
+      "id": "req-008",
+      "kind": "explicit",
+      "text": "给出三店客流合计",
+      "criticality": "core",
+      "source_evidence_ids": [
+        "req-004"
+      ]
+    },
+    {
+      "id": "req-009",
+      "kind": "explicit",
+      "text": "给出客流最高的门店",
+      "criticality": "core",
+      "source_evidence_ids": [
+        "req-004"
+      ]
+    },
+    {
+      "id": "req-010",
+      "kind": "derived",
+      "text": "xlsx 文件可被正常打开且内容非空",
+      "criticality": "core",
+      "source_evidence_ids": [
+        "req-001"
+      ],
+      "derivation": "原文要求能直接打开，必然蕴含文件格式合法且内容非空。"
+    }
+  ],
+  "notes": "需求条目由原始需求拆句得到；req-010 为必要蕴含派生，挂来源句 req-001。"
+}

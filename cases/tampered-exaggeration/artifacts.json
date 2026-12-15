@@ -1,0 +1,40 @@
+{
+  "schema_version": "1.0.0",
+  "case_id": "tampered-exaggeration",
+  "items": [
+    {
+      "id": "art-001",
+      "seq": 1,
+      "kind": "file_ref",
+      "content_type": "binary_ref",
+      "content": "traffic_report.xlsx",
+      "locator": {
+        "file_path": "traffic_report.xlsx"
+      },
+      "produced_by": "tc-004"
+    },
+    {
+      "id": "art-002",
+      "seq": 2,
+      "kind": "paragraph",
+      "content_type": "text",
+      "content": "统计周期：2026-03-01 至 2026-03-31。数据来源：traffic_2026_03.csv。",
+      "locator": {
+        "file_path": "traffic_report.xlsx",
+        "anchor": "Sheet1!A1"
+      }
+    },
+    {
+      "id": "art-003",
+      "seq": 3,
+      "kind": "paragraph",
+      "content_type": "text",
+      "content": "三店客流合计 3020 人次；所有门店中城东店客流最高，1200 人次。",
+      "locator": {
+        "file_path": "traffic_report.xlsx",
+        "anchor": "Sheet1!A10"
+      }
+    }
+  ],
+  "notes": "art-001 为文件本身，不可读文本，无可抽取的关键事实。"
+}

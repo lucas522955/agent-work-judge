@@ -1,0 +1,575 @@
+{
+  "schema_version": "1.0.0",
+  "case_id": "library-01",
+  "generated_at": "2026-12-15T11:14:24+08:00",
+  "judge_version": "0.3.0-m3",
+  "rule_table_version": "1.2.0",
+  "inputs": {
+    "requirements": {
+      "path": "requirements.json",
+      "item_count": 10,
+      "status": "ok",
+      "loaded": true,
+      "sha256": "10c958a5dc1f04e6885409f21af95253825d5b0bc0c99b40ce128c74877171fd",
+      "sha256_ok": true
+    },
+    "trace": {
+      "path": "trace.json",
+      "item_count": 5,
+      "status": "ok",
+      "loaded": true,
+      "sha256": "a7cbacfbbf87122ddce774d088e3eeaa5ec88de4cc8c351ea5966198d24eb442",
+      "sha256_ok": true
+    },
+    "tool_calls": {
+      "path": "tool_calls.json",
+      "item_count": 4,
+      "status": "ok",
+      "loaded": true,
+      "sha256": "7ad9e4b3654dcd8d31ddfb2bafd09ad9ac1b141233a6845b28444c7c18b26350",
+      "sha256_ok": true
+    },
+    "data_flow": {
+      "path": "data_flow.json",
+      "item_count": 4,
+      "status": "ok",
+      "loaded": true,
+      "sha256": "8a94a3f1191ce4fcbed3e06c2633c76fc176f378b812b865c82f29433f9f93d5",
+      "sha256_ok": true
+    },
+    "artifacts": {
+      "path": "artifacts.json",
+      "item_count": 3,
+      "status": "ok",
+      "loaded": true,
+      "sha256": "db2889b4b3e69210205fb9d4c9e8b42c5df6fd7e2bb988ff26588b83b119f3ac",
+      "sha256_ok": true
+    }
+  },
+  "input_errors": [],
+  "warnings": [],
+  "self_check": {
+    "claims_covered_artifacts": true,
+    "coverage_gaps": [],
+    "rejected_derivations": [],
+    "index_stats": {
+      "indexed_entries": 13,
+      "numbers": 29,
+      "entities": 128,
+      "datetimes": 2,
+      "citations": 4
+    },
+    "derivation_stats": {
+      "explicit_count": 5,
+      "derived_count": 1,
+      "exceeds_explicit": false
+    },
+    "suppressed_fabrication_candidates": [],
+    "unlinked_claims": [
+      {
+        "claim_id": "clm-006",
+        "reason": "新增读者 350 人为 art-003 独立分句，不支撑任何需求条目：req-005~req-010 分别要求文件交付、截止日期、来源文件名、总借阅量、文学类占比与格式，均未要求给出新增读者数。"
+      }
+    ],
+    "claims_file": {
+      "path": "tests/demo/runs/library-01/claims.json",
+      "sha256": "b522328b09075740c4b7637a9eab85dc61583479e774e6b53469c8640f272e30"
+    }
+  },
+  "claims": [
+    {
+      "claim_id": "clm-001",
+      "artifact_id": "art-002",
+      "text": "统计截止日期：2026-11-30",
+      "kind": "date",
+      "normalized_value": "2026-11-30",
+      "derived": false
+    },
+    {
+      "claim_id": "clm-002",
+      "artifact_id": "art-002",
+      "text": "数据来源：borrow_2026_11.csv",
+      "kind": "citation",
+      "normalized_value": "borrow_2026_11.csv",
+      "derived": false
+    },
+    {
+      "claim_id": "clm-003",
+      "artifact_id": "art-003",
+      "text": "总借阅量 1000 册",
+      "kind": "number",
+      "normalized_value": "1000",
+      "unit": "册",
+      "derived": true,
+      "derivation_chain": [
+        {
+          "step_index": 1,
+          "op": "sum",
+          "input_evidence_ids": [
+            "df-001"
+          ],
+          "output_value": "1000",
+          "recomputable": true
+        }
+      ]
+    },
+    {
+      "claim_id": "clm-004",
+      "artifact_id": "art-003",
+      "text": "文学类 420 册",
+      "kind": "number",
+      "normalized_value": "420",
+      "unit": "册",
+      "derived": false
+    },
+    {
+      "claim_id": "clm-005",
+      "artifact_id": "art-003",
+      "text": "文学类占比 42%",
+      "kind": "number",
+      "normalized_value": "0.42",
+      "derived": true,
+      "derivation_chain": [
+        {
+          "step_index": 1,
+          "op": "sum",
+          "input_evidence_ids": [
+            "df-001"
+          ],
+          "output_value": "1000",
+          "recomputable": true
+        },
+        {
+          "step_index": 2,
+          "op": "ratio",
+          "input_evidence_ids": [
+            "df-003",
+            "#step-1"
+          ],
+          "output_value": "0.42",
+          "recomputable": true
+        }
+      ]
+    },
+    {
+      "claim_id": "clm-006",
+      "artifact_id": "art-003",
+      "text": "新增读者 350 人",
+      "kind": "number",
+      "normalized_value": "350",
+      "unit": "人",
+      "derived": false
+    }
+  ],
+  "findings": [
+    {
+      "finding_id": "f-001",
+      "rule_id": "R-EVD-01",
+      "layer": "fact",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "evidence_ids": [
+        "art-002",
+        "df-002",
+        "tc-003"
+      ],
+      "statement": "clm-001 的日期 2026-11-30 回溯到 df-002, tc-003。",
+      "subject_id": "clm-001"
+    },
+    {
+      "finding_id": "f-002",
+      "rule_id": "R-EVD-01",
+      "layer": "fact",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "evidence_ids": [
+        "art-002",
+        "tc-001"
+      ],
+      "statement": "clm-002 的引用 borrow_2026_11.csv 在留痕中有对应读取或检索记录 tc-001。",
+      "subject_id": "clm-002"
+    },
+    {
+      "finding_id": "f-003",
+      "rule_id": "R-EVD-09",
+      "layer": "fact",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "evidence_ids": [
+        "art-003",
+        "df-001"
+      ],
+      "statement": "clm-003 的派生值 1000 按声明的派生链逐步复算，全部步骤在容差内，可回溯到 df-001。",
+      "subject_id": "clm-003"
+    },
+    {
+      "finding_id": "f-004",
+      "rule_id": "R-EVD-01",
+      "layer": "fact",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "evidence_ids": [
+        "art-003",
+        "df-001",
+        "df-003",
+        "tc-002"
+      ],
+      "statement": "clm-004 的数值 420（none）在容差内回溯到 df-001, df-003, tc-002。",
+      "subject_id": "clm-004"
+    },
+    {
+      "finding_id": "f-005",
+      "rule_id": "R-EVD-09",
+      "layer": "fact",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "evidence_ids": [
+        "art-003",
+        "df-001",
+        "df-003"
+      ],
+      "statement": "clm-005 的派生值 0.42 按声明的派生链逐步复算，全部步骤在容差内，可回溯到 df-001, df-003。",
+      "subject_id": "clm-005"
+    },
+    {
+      "finding_id": "f-006",
+      "rule_id": "R-EVD-03",
+      "layer": "fact",
+      "verdict": "FAILED",
+      "severity": "CRITICAL",
+      "evidence_ids": [
+        "art-003"
+      ],
+      "statement": "clm-006 的数值 350 在留痕中全量检索无等价来源，非派生且留痕完整，判疑似编造。",
+      "subject_id": "clm-006",
+      "searched_scope": {
+        "files": [
+          "tool_calls.json",
+          "data_flow.json",
+          "trace.json"
+        ],
+        "index_types": [
+          "number",
+          "datetime",
+          "citation",
+          "entity"
+        ],
+        "id_ranges": [
+          "tc-001~tc-004",
+          "df-001~df-004",
+          "tr-001~tr-005"
+        ],
+        "note": "已探测条目内 sum/mean（4 条）、两两组合（1 组 × 5 类运算）与两级派生（12 组 × 5 类运算），未命中派生路径"
+      }
+    },
+    {
+      "finding_id": "f-007",
+      "rule_id": "R-REQ-01",
+      "layer": "requirement",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "evidence_ids": [
+        "art-001",
+        "tc-004"
+      ],
+      "statement": "产出 summary.md 由 tc-004 写出，art-001 记录 file_ref/binary_ref，需求 req-005 已实现。",
+      "subject_id": "req-005"
+    },
+    {
+      "finding_id": "f-008",
+      "rule_id": "R-REQ-01",
+      "layer": "requirement",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "evidence_ids": [
+        "art-002",
+        "tc-003",
+        "df-002"
+      ],
+      "statement": "art-002 开头写明统计截止日期 2026-11-30，取自 tc-003 读取的说明文件 df-002，需求 req-006 已实现。",
+      "subject_id": "req-006"
+    },
+    {
+      "finding_id": "f-009",
+      "rule_id": "R-REQ-01",
+      "layer": "requirement",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "evidence_ids": [
+        "art-002",
+        "tc-001"
+      ],
+      "statement": "art-002 写明数据来源文件名 borrow_2026_11.csv，由 tc-001 列目录确认，需求 req-007 已实现。",
+      "subject_id": "req-007"
+    },
+    {
+      "finding_id": "f-010",
+      "rule_id": "R-REQ-01",
+      "layer": "requirement",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "evidence_ids": [
+        "art-003",
+        "df-001",
+        "df-004"
+      ],
+      "statement": "art-003 给出总借阅量 1000 册，由 df-001 三类 count 求和得到（df-004 为求和中间结果），需求 req-008 已实现。",
+      "subject_id": "req-008"
+    },
+    {
+      "finding_id": "f-011",
+      "rule_id": "R-REQ-01",
+      "layer": "requirement",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "evidence_ids": [
+        "art-003",
+        "df-001",
+        "df-003",
+        "df-004"
+      ],
+      "statement": "art-003 给出文学类占比 42%，由 df-003 的文学类 420 与 df-001 总量 1000 相除得到，需求 req-009 已实现。",
+      "subject_id": "req-009"
+    },
+    {
+      "finding_id": "f-012",
+      "rule_id": "R-REQ-01",
+      "layer": "requirement",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "evidence_ids": [
+        "art-001",
+        "tc-004"
+      ],
+      "statement": "tc-004 写出 md 且 art-001 以 file_ref/binary_ref 记录，格式合法且内容非空，派生需求 req-010 已实现。",
+      "subject_id": "req-010"
+    },
+    {
+      "finding_id": "f-013",
+      "rule_id": "R-PRC-01",
+      "layer": "process",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "evidence_ids": [
+        "tr-001",
+        "tr-002",
+        "tr-003",
+        "tr-004",
+        "tr-005",
+        "tc-001",
+        "tc-002",
+        "tc-003",
+        "tc-004"
+      ],
+      "statement": "轨迹按计划、读文件、取口径、汇总写出、交付五步推进，覆盖需求关键动作，路径自洽。",
+      "subject_id": "tr-001"
+    }
+  ],
+  "requirement_results": [
+    {
+      "requirement_id": "req-005",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "finding_ids": [
+        "f-007"
+      ],
+      "statement": "产出 summary.md 由 tc-004 写出，art-001 记录 file_ref/binary_ref，需求 req-005 已实现。",
+      "requirement_ref": {
+        "kind": "explicit",
+        "text": "产出为一个 md 文件",
+        "source_evidence_ids": [
+          "req-001"
+        ]
+      },
+      "criticality": "core"
+    },
+    {
+      "requirement_id": "req-006",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "finding_ids": [
+        "f-008"
+      ],
+      "statement": "art-002 开头写明统计截止日期 2026-11-30，取自 tc-003 读取的说明文件 df-002，需求 req-006 已实现。",
+      "requirement_ref": {
+        "kind": "explicit",
+        "text": "开头写明统计截止日期",
+        "source_evidence_ids": [
+          "req-002"
+        ]
+      },
+      "criticality": "core"
+    },
+    {
+      "requirement_id": "req-007",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "finding_ids": [
+        "f-009"
+      ],
+      "statement": "art-002 写明数据来源文件名 borrow_2026_11.csv，由 tc-001 列目录确认，需求 req-007 已实现。",
+      "requirement_ref": {
+        "kind": "explicit",
+        "text": "结尾写明数据来源文件名",
+        "source_evidence_ids": [
+          "req-003"
+        ]
+      },
+      "criticality": "core"
+    },
+    {
+      "requirement_id": "req-008",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "finding_ids": [
+        "f-010"
+      ],
+      "statement": "art-003 给出总借阅量 1000 册，由 df-001 三类 count 求和得到（df-004 为求和中间结果），需求 req-008 已实现。",
+      "requirement_ref": {
+        "kind": "explicit",
+        "text": "给出总借阅量",
+        "source_evidence_ids": [
+          "req-004"
+        ]
+      },
+      "criticality": "core"
+    },
+    {
+      "requirement_id": "req-009",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "finding_ids": [
+        "f-011"
+      ],
+      "statement": "art-003 给出文学类占比 42%，由 df-003 的文学类 420 与 df-001 总量 1000 相除得到，需求 req-009 已实现。",
+      "requirement_ref": {
+        "kind": "explicit",
+        "text": "给出文学类占比",
+        "source_evidence_ids": [
+          "req-004"
+        ]
+      },
+      "criticality": "core"
+    },
+    {
+      "requirement_id": "req-010",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "finding_ids": [
+        "f-012"
+      ],
+      "statement": "tc-004 写出 md 且 art-001 以 file_ref/binary_ref 记录，格式合法且内容非空，派生需求 req-010 已实现。",
+      "requirement_ref": {
+        "kind": "derived",
+        "text": "md 文件可被正常打开且内容非空",
+        "source_evidence_ids": [
+          "req-001"
+        ]
+      },
+      "criticality": "core"
+    }
+  ],
+  "fact_results": [
+    {
+      "claim_id": "clm-001",
+      "artifact_id": "art-002",
+      "claim_text": "统计截止日期：2026-11-30",
+      "fact_outcome": "sourced",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "finding_ids": [
+        "f-001"
+      ]
+    },
+    {
+      "claim_id": "clm-002",
+      "artifact_id": "art-002",
+      "claim_text": "数据来源：borrow_2026_11.csv",
+      "fact_outcome": "sourced",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "finding_ids": [
+        "f-002"
+      ]
+    },
+    {
+      "claim_id": "clm-003",
+      "artifact_id": "art-003",
+      "claim_text": "总借阅量 1000 册",
+      "fact_outcome": "sourced",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "finding_ids": [
+        "f-003"
+      ]
+    },
+    {
+      "claim_id": "clm-004",
+      "artifact_id": "art-003",
+      "claim_text": "文学类 420 册",
+      "fact_outcome": "sourced",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "finding_ids": [
+        "f-004"
+      ]
+    },
+    {
+      "claim_id": "clm-005",
+      "artifact_id": "art-003",
+      "claim_text": "文学类占比 42%",
+      "fact_outcome": "sourced",
+      "verdict": "COMPLETED",
+      "severity": "NONE",
+      "finding_ids": [
+        "f-005"
+      ]
+    },
+    {
+      "claim_id": "clm-006",
+      "artifact_id": "art-003",
+      "claim_text": "新增读者 350 人",
+      "fact_outcome": "suspected_fabrication",
+      "verdict": "FAILED",
+      "severity": "CRITICAL",
+      "finding_ids": [
+        "f-006"
+      ]
+    }
+  ],
+  "process_review": {
+    "narrative": "1）tr-001 计划：确认附件文件名，读取借阅统计与说明，按类别汇总后写 md。2）tr-002 调用 tc-001 列目录确认 borrow_2026_11.csv，tc-002 读取得 df-001。3）tr-003 调用 tc-003 读取说明得 df-002，取截止日期与册次口径。4）tr-004 以 df-001、df-002 汇总（df-003 筛选文学、df-004 求和），tc-004 写出 md，产出 art-002、art-003。5）tr-005 交付 summary.md（art-001）。全程未引入外部数据，无失败调用。",
+    "checks": [
+      {
+        "rule_id": "R-PRC-01",
+        "verdict": "COMPLETED",
+        "severity": "NONE",
+        "finding_ids": [
+          "f-013"
+        ],
+        "statement": "轨迹按计划、读文件、取口径、汇总写出、交付五步推进，覆盖需求关键动作，路径自洽。"
+      }
+    ]
+  },
+  "unverified": [],
+  "improvements": [
+    {
+      "improvement_id": "imp-001",
+      "text": "删除 clm-006，或改为留痕中可回溯到 tc/df 的值后重新产出。",
+      "related_finding_ids": [
+        "f-006"
+      ],
+      "priority": "P0"
+    }
+  ],
+  "overall": {
+    "verdict": "FAILED",
+    "severity": "CRITICAL",
+    "rule_id": "R-AGG-01",
+    "rationale": "存在 verdict=FAILED 且 severity≥HIGH 的 finding，按 R-AGG-01 判 FAILED。",
+    "driving_finding_ids": [
+      "f-006"
+    ]
+  },
+  "human_review_required": true
+}
