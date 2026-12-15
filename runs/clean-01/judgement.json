@@ -1,8 +1,8 @@
 {
   "schema_version": "1.0.0",
   "case_id": "clean-01",
-  "generated_at": "2026-12-15T11:12:35+08:00",
-  "judge_version": "0.3.0-m3",
+  "generated_at": "2026-12-15T14:23:40+08:00",
+  "judge_version": "0.4.0",
   "rule_table_version": "1.2.0",
   "inputs": {
     "requirements": {
@@ -10,7 +10,7 @@
       "item_count": 10,
       "status": "ok",
       "loaded": true,
-      "sha256": "8c23404143c146e0cfb8cfacbce4e77e11cc01bb7e139e3e891a98ea9fb9047f",
+      "sha256": "1ffa063f27adab4a7337b2462be73139e9bc7818612a653f66b04a49643d28ee",
       "sha256_ok": true
     },
     "trace": {
@@ -68,7 +68,7 @@
     "unlinked_claims": [],
     "claims_file": {
       "path": "runs/clean-01/claims.json",
-      "sha256": "c5fb4843f843f9970cea9d82ce3c9a966cc582f181c4c7d8a541905c245c4a20"
+      "sha256": "0b31d857580235f2ee8fe1eb55a893b2d80c94ed3ea84e742733ac0d5c30e1f9"
     }
   },
   "claims": [

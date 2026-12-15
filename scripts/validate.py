@@ -30,12 +30,13 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import re
 import sys
 from decimal import Decimal, InvalidOperation, getcontext
 from pathlib import Path
+
+import hashutil
 
 getcontext().prec = 28
 
@@ -44,7 +45,7 @@ try:
 except ImportError:  # pragma: no cover
     sys.stderr.write(
         "环境错误：缺少唯一声明的第三方依赖 PyYAML，无法读取 rules.yaml。\n"
-        "安装提示：pip install pyyaml（本项目声明版本为 PyYAML 6.0.4；"
+        "安装提示：pip install pyyaml（本项目声明版本为 PyYAML>=6.0；"
         "若不得联网安装，需由总工裁决改用 JSON 兼容子集）。\n"
     )
     sys.exit(2)
@@ -109,7 +110,7 @@ def load_case(case_dir: Path):
             present[key] = False
             continue
         if spec.get("sha256"):
-            actual = hashlib.sha256(path.read_bytes()).hexdigest()
+            actual = hashutil.sha256_file(path)
             if actual != spec["sha256"]:
                 errors.append(
                     f"{key}: sha256 不符：声明 {spec['sha256'][:12]}…，实际 {actual[:12]}…"
@@ -458,7 +459,7 @@ def validate_judgement(judgement: dict, rules_data: dict, ids: dict, present: di
             errors.append(f"{where}: [H12] 声明的 claims 文件不存在：{rel}")
         else:
             claims_path = path
-            digest = hashlib.sha256(path.read_bytes()).hexdigest()
+            digest = hashutil.sha256_file(path)
             if digest != declared_sha:
                 errors.append(
                     f"{where}: [H12] sha256 不符：声明 {declared_sha[:12]}…，"

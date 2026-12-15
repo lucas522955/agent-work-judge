@@ -31,7 +31,7 @@ description: 评估一次 Agent 执行的完整留痕，判断"有没有按要�
    python scripts/cli.py judge --case cases/<case_id> --out runs/<case_id> --claims runs/<case_id>/claims.json
    ```
 
-   产出 `judgement.json` 与 `report.md`。report 严格由 JSON 渲染，不含手写结论。
+   产出 `judgement.json`、`report.md` 与自包含 `report.html`（内嵌证据原文，离线可开）。report 严格由 JSON 渲染，不含手写结论。
 
 4. **复核**
 
@@ -40,9 +40,18 @@ description: 评估一次 Agent 执行的完整留痕，判断"有没有按要�
    python scripts/cli.py render --judgement runs/<case_id>/judgement.json
    ```
 
-   `verify` 独立重跑 schema 校验与硬校验；`render` 由 JSON 重新渲染 report.md（含渲染自检）。
+   `verify` 独立重跑 schema 校验与硬校验；`render` 由 JSON 重新渲染 report.md 与 report.html（含渲染自检，加 `--case` 时内嵌证据原文）。需要多 case 巡检时用 `python scripts/cli.py ui --runs runs` 起本机查看器（仅本机，标准库 http.server）。
 
 退出码：0 通过；1 拒绝（存在违规）；2 环境、用法或前置条件错误。
+
+**exit 0 只代表引擎判定流程走完，不代表被评任务通过。** 自动化必须读 `judgement.json` 的 `overall.verdict`（必要时连同 `overall.severity`、`human_review_required`）判读：
+
+```python
+import json, sys
+j = json.load(open("runs/<case_id>/judgement.json", encoding="utf-8"))
+print(j["overall"]["verdict"], j["overall"]["severity"], j["human_review_required"])
+sys.exit(0 if j["overall"]["verdict"] == "COMPLETED" else 1)
+```
 
 ## claims.json 规格
 
@@ -112,7 +121,7 @@ description: 评估一次 Agent 执行的完整留痕，判断"有没有按要�
 
 ## 依赖
 
-Python 3.13 标准库 + PyYAML 6.0.4（唯一第三方依赖）。schema 校验由项目内脚本实现，不需要 jsonschema。
+Python 3.10+ 标准库（实测 3.11 / 3.13 通过）+ PyYAML >= 6.0（唯一第三方依赖）。schema 校验由项目内脚本实现，不需要 jsonschema。
 
 ## 已知局限
 

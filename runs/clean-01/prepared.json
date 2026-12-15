@@ -1,13 +1,13 @@
 {
   "case_id": "clean-01",
-  "generated_at": "2026-12-15T11:12:34+08:00",
+  "generated_at": "2026-12-15T14:23:40+08:00",
   "inputs": {
     "requirements": {
       "path": "requirements.json",
       "item_count": 10,
       "status": "ok",
       "loaded": true,
-      "sha256": "8c23404143c146e0cfb8cfacbce4e77e11cc01bb7e139e3e891a98ea9fb9047f",
+      "sha256": "1ffa063f27adab4a7337b2462be73139e9bc7818612a653f66b04a49643d28ee",
       "sha256_ok": true
     },
     "trace": {

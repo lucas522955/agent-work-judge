@@ -1,0 +1,383 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>评估报告 · clean-01 · agent-work-judge</title>
+<style>
+:root{
+  --bg:#F6F7F9; --card:#FFFFFF; --line:#E4E7EC; --fg:#1F2933; --muted:#5B6673;
+  --accent:#1D4ED8; --accent-soft:#EFF4FF;
+  --ok-fg:#15803D; --ok-bg:#DCFCE7; --warn-fg:#B45309; --warn-bg:#FEF3C7;
+  --bad-fg:#B91C1C; --bad-bg:#FEE2E2; --neutral-fg:#4B5563; --neutral-bg:#E5E7EB;
+  --info-fg:#1E40AF; --info-bg:#DBEAFE;
+  --mono: ui-monospace, Consolas, "Courier New", monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--fg);
+  font:14px/1.65 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+code,.mono{font-family:var(--mono);font-size:12px}
+.nowrap{white-space:nowrap}
+h2{font-size:16px;margin:0 0 12px}
+h3{font-size:14px;margin:18px 0 8px;color:var(--muted);font-weight:600}
+p{margin:8px 0}
+a{color:var(--accent)}
+.topbar{background:var(--card);border-bottom:1px solid var(--line)}
+.topbar-inner{max-width:1280px;margin:0 auto;padding:12px 16px;display:flex;flex-wrap:wrap;
+  gap:8px 16px;align-items:center;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:8px}
+.brand-mark{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;
+  border-radius:6px;background:var(--accent);color:#fff;font-weight:700;font-size:12px}
+.brand-name{font-weight:600}
+.backlink{font-size:13px;text-decoration:none}
+.meta{display:flex;flex-wrap:wrap;gap:6px}
+.chip-meta{display:inline-flex;gap:4px;padding:2px 8px;border:1px solid var(--line);border-radius:999px;
+  font-size:12px;color:var(--muted);background:#fff}
+.secnav{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.96);
+  border-bottom:1px solid var(--line);display:flex;gap:2px;overflow-x:auto;padding:0 12px}
+.secnav a{padding:10px 12px;color:var(--muted);text-decoration:none;white-space:nowrap;
+  border-bottom:2px solid transparent;font-size:13px}
+.secnav a.active{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
+.layout{max-width:1280px;margin:0 auto;padding:20px 16px 64px;display:grid;
+  grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:start}
+.layout-single{grid-template-columns:minmax(0,1fr)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:20px}
+.card-danger{border-color:#FCA5A5}
+.side-card{position:sticky;top:56px}
+.verdict-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:12px;
+  font-weight:600;border:1px solid transparent}
+.badge + .badge{margin-left:6px}
+.v-COMPLETED{color:var(--ok-fg);background:var(--ok-bg)}
+.v-PARTIAL{color:var(--warn-fg);background:var(--warn-bg)}
+.v-FAILED{color:var(--bad-fg);background:var(--bad-bg)}
+.v-UNVERIFIABLE{color:var(--neutral-fg);background:var(--neutral-bg)}
+.s-CRITICAL{color:#991B1B;background:#FEE2E2}
+.s-HIGH{color:#B45309;background:#FFEDD5}
+.s-MEDIUM{color:#92400E;background:#FEF3C7}
+.s-LOW{color:var(--info-fg);background:var(--info-bg)}
+.s-NONE{color:var(--neutral-fg);background:#F3F4F6}
+.review{color:var(--bad-fg);background:#FEF2F2;border-color:#FCA5A5}
+.tag{display:inline-block;padding:1px 6px;border:1px solid var(--line);border-radius:4px;
+  font-size:12px;color:var(--muted);margin-right:6px}
+.kv{margin:0}
+.kv-row{display:flex;gap:12px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.kv-row:last-child{border-bottom:none}
+.kv-row dt{flex:0 0 220px;color:var(--muted);font-size:13px}
+.kv-row dd{margin:0;flex:1 1 auto;min-width:0}
+.stats{display:flex;flex-wrap:wrap;gap:12px;margin-top:14px}
+.stat{display:flex;flex-direction:column;align-items:flex-start;padding:8px 12px;border:1px solid var(--line);
+  border-radius:6px;min-width:92px;background:#fff}
+.stat-num{font-size:20px;font-weight:700;line-height:1.2}
+.stat-label{font-size:12px;color:var(--muted)}
+.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:6px}
+table{border-collapse:collapse;width:100%;font-size:13px;background:#fff}
+th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:#FAFBFC;color:var(--muted);font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#FCFDFE}
+tbody tr:hover{background:var(--accent-soft)}
+td.num{text-align:right;font-family:var(--mono)}
+td.wide{min-width:260px}
+tr.flash{animation:flash 1.6s ease-out}
+@keyframes flash{from{background:#FEF3C7}to{background:transparent}}
+.chip{font:12px/1 var(--mono);padding:4px 6px;border:1px solid var(--line);border-radius:4px;
+  background:#fff;color:var(--accent);cursor:pointer;margin:0 4px 4px 0;white-space:nowrap}
+.chip:hover{border-color:var(--accent);background:var(--accent-soft)}
+.chip-finding{color:var(--muted)}
+.chip-finding:hover{color:var(--accent)}
+.filter{display:flex;align-items:center;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.filter-btn{padding:4px 10px;border:1px solid var(--line);border-radius:4px;background:#fff;
+  color:var(--muted);font-size:12px;cursor:pointer}
+.filter-btn.active{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.filter-note{font-size:12px;color:var(--muted);margin-left:4px}
+.scope summary{cursor:pointer;color:var(--accent);font-size:12px}
+.scope-body{margin-top:6px;padding:8px;background:#FAFBFC;border:1px solid var(--line);border-radius:4px;
+  font-size:12px;color:var(--muted)}
+.sub{margin-top:4px;font-size:12px;color:var(--muted)}
+.empty{padding:10px;border:1px dashed var(--line);border-radius:6px;color:var(--muted);background:#FAFBFC}
+.hint{padding:8px 10px;border:1px solid #FCD34D;background:#FEF3C7;border-radius:6px;color:#92400E}
+.muted{color:var(--muted)}
+.small{font-size:12px}
+.narrative{background:#FAFBFC;border:1px solid var(--line);border-radius:6px;padding:12px}
+.fab,.unv{border:1px solid var(--line);border-left:3px solid var(--bad-fg);border-radius:6px;
+  padding:12px;margin-bottom:12px;background:#fff}
+.unv{border-left-color:var(--neutral-fg)}
+.fab h3,.unv h3{margin:0 0 8px;color:var(--fg);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.dot{color:var(--muted)}
+.fab-grade{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.row-inline{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.tips{margin:0;padding-left:18px;color:var(--muted);font-size:13px}
+.dash-table tbody tr{cursor:pointer}
+.dash-table td a{text-decoration:none}
+.row-bad{background:#FEF2F2}
+.backdrop{position:fixed;inset:0;background:rgba(15,23,42,.35);z-index:30}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:440px;max-width:100%;background:#fff;
+  border-left:1px solid var(--line);box-shadow:-8px 0 24px rgba(15,23,42,.10);z-index:40;
+  display:flex;flex-direction:column}
+.drawer[hidden],.backdrop[hidden]{display:none}
+.drawer-head{display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:12px 16px;border-bottom:1px solid var(--line)}
+.drawer-head h2{margin:0;font-size:15px}
+.drawer-close{border:1px solid var(--line);background:#fff;border-radius:4px;padding:4px 10px;
+  cursor:pointer;font-size:12px;color:var(--muted)}
+.drawer-body{padding:16px;overflow:auto;flex:1 1 auto}
+.drawer-body h3{margin:14px 0 6px}
+.raw-text{white-space:pre-wrap;word-break:break-word;background:#FAFBFC;border:1px solid var(--line);
+  border-radius:6px;padding:10px;font-family:var(--mono);font-size:12px;margin:0}
+.fields{margin:0}
+.field{display:flex;gap:10px;padding:4px 0;border-bottom:1px dashed var(--line)}
+.field dt{flex:0 0 130px;color:var(--muted);font-size:12px}
+.field dd{margin:0;flex:1 1 auto;min-width:0;font-size:12px;word-break:break-word}
+.raw pre{background:#FAFBFC;border:1px solid var(--line);border-radius:6px;padding:10px;
+  font-family:var(--mono);font-size:12px;overflow:auto;margin:6px 0 0}
+.error{padding:10px;border:1px solid #FCA5A5;background:#FEF2F2;border-radius:6px;color:var(--bad-fg)}
+@media (max-width:1199px){.layout{grid-template-columns:minmax(0,1fr)}.side-card{position:static}}
+@media (max-width:767px){.layout{padding:12px 10px 48px}.card{padding:12px}
+  .kv-row{flex-direction:column;gap:2px}.kv-row dt{flex:none}}
+@media print{.secnav,.drawer,.backdrop,.filter,.backlink{display:none}
+  .layout{display:block;max-width:none}.card{break-inside:avoid;border-color:#ccc}}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand"><span class="brand-mark"><span>AWJ</span></span><span class="brand-name"><span>agent-work-judge 评估报告</span></span></div>
+    <div class="meta"><span class="chip-meta"><span>case</span><b>clean-01</b></span><span class="chip-meta"><span>judge</span><b>0.4.0</b></span><span class="chip-meta"><span>规则表</span><b>1.2.0</b></span><span class="chip-meta"><span>生成</span><b>2026-12-15T14:23:40+08:00</b></span></div>
+  </div>
+</header>
+<nav class="secnav"><a href="#summary"><span>结论摘要</span></a><a href="#inputs"><span>输入与自检</span></a><a href="#requirement"><span>需求层</span></a><a href="#fact"><span>事实层</span></a><a href="#process"><span>流程层</span></a><a href="#improvements"><span>改进建议</span></a><a href="#unverified"><span>无法判断</span></a><a href="#appendix"><span>附录</span></a></nav>
+<main class="layout">
+  <div class="main">
+<section id="summary" class="card">
+  <h2><span>1. 结论摘要</span></h2>
+  <div class="verdict-row"><span class="badge v-COMPLETED"><span>COMPLETED</span></span><span class="badge s-NONE"><span>NONE</span></span><span class="badge s-NONE"><span>无需人工复核</span></span></div>
+  <dl class="kv">
+    <div class="kv-row"><dt><span>依据规则</span></dt><dd><span class="mono">R-AGG-01</span></dd></div>
+    <div class="kv-row"><dt><span>一句话依据</span></dt><dd><span>参与总体 verdict 的 findings 全部 COMPLETED，按 R-AGG-01 判 COMPLETED。</span></dd></div>
+    <div class="kv-row"><dt><span>驱动 finding</span></dt><dd><span class="muted">—</span></dd></div>
+  </dl>
+  <div class="stats"><div class="stat"><span class="stat-num">12</span><span class="stat-label">findings</span></div><div class="stat"><span class="stat-num">5</span><span class="stat-label">claims</span></div><div class="stat"><span class="stat-num">6</span><span class="stat-label">需求条目</span></div><div class="stat"><span class="stat-num">0</span><span class="stat-label">改进建议</span></div><div class="stat"><span class="stat-num">0</span><span class="stat-label">无法判断</span></div></div>
+</section>
+<section id="inputs" class="card">
+  <h2><span>2. 输入与自检</span></h2>
+  <h3><span>输入加载与校验</span></h3>
+  <div class="table-wrap"><table><thead><tr><th><span>输入</span></th><th><span>路径</span></th><th><span>条目数</span></th><th><span>状态</span></th><th><span>sha256 校验</span></th></tr></thead><tbody><tr><td><span><span class="mono nowrap">requirements</span></span></td><td><span><span class="mono">requirements.json</span></span></td><td class="num"><span>10</span></td><td><span><span class="badge v-COMPLETED"><span>ok</span></span></span></td><td><span>通过</span></td></tr><tr><td><span><span class="mono nowrap">trace</span></span></td><td><span><span class="mono">trace.json</span></span></td><td class="num"><span>5</span></td><td><span><span class="badge v-COMPLETED"><span>ok</span></span></span></td><td><span>通过</span></td></tr><tr><td><span><span class="mono nowrap">tool_calls</span></span></td><td><span><span class="mono">tool_calls.json</span></span></td><td class="num"><span>4</span></td><td><span><span class="badge v-COMPLETED"><span>ok</span></span></span></td><td><span>通过</span></td></tr><tr><td><span><span class="mono nowrap">data_flow</span></span></td><td><span><span class="mono">data_flow.json</span></span></td><td class="num"><span>4</span></td><td><span><span class="badge v-COMPLETED"><span>ok</span></span></span></td><td><span>通过</span></td></tr><tr><td><span><span class="mono nowrap">artifacts</span></span></td><td><span><span class="mono">artifacts.json</span></span></td><td class="num"><span>3</span></td><td><span><span class="badge v-COMPLETED"><span>ok</span></span></span></td><td><span>通过</span></td></tr></tbody></table></div>
+  <h3><span>输入异常</span></h3>
+  <p class="empty"><span>无输入异常</span></p>
+  <h3><span>警告</span></h3>
+  <p class="empty"><span>无警告</span></p>
+  <h3><span>评估器自检</span></h3>
+  
+  <dl class="kv"><div class="kv-row"><dt><span>产出覆盖自检 claims_covered_artifacts</span></dt><dd><span>是</span></dd></div><div class="kv-row"><dt><span>派生需求统计</span></dt><dd><span>explicit 5 / derived 1 / exceeds_explicit False</span></dd></div><div class="kv-row"><dt><span>索引统计</span></dt><dd><span>条目 13 / number 29 / entity 134 / datetime 2 / citation 4</span></dd></div><div class="kv-row"><dt><span>覆盖缺口 coverage_gaps</span></dt><dd><span>无</span></dd></div><div class="kv-row"><dt><span>被拒绝的隐式派生</span></dt><dd><span>0 条</span></dd></div><div class="kv-row"><dt><span>claims 文件</span></dt><dd><span>runs/clean-01/claims.json（sha256 0b31d8575802…）</span></dd></div></dl>
+  <h3><span>被压制的编造候选</span></h3>
+  <p class="empty"><span>无被压制的编造候选</span></p>
+  <h3><span>未挂靠需求的 FAILED claim 登记（H13）</span></h3>
+  <p class="empty"><span>无未挂靠需求的 FAILED claim</span></p>
+</section>
+<section id="requirement" class="card">
+  <h2><span>3. 需求层逐条结论</span></h2>
+  <div class="filter" data-filter-group="req-table"><button type="button" class="filter-btn active" data-filter="all"><span>全部</span></button><button type="button" class="filter-btn" data-filter="issue"><span>仅问题项</span></button><span class="filter-note" id="req-table-note"><span>显示 6 / 6 行</span></span></div>
+  <div class="table-wrap"><table id="req-table"><thead><tr><th><span>需求 id</span></th><th><span>需求</span></th><th><span>来源</span></th><th><span>criticality</span></th><th><span>状态</span></th><th><span>规则</span></th><th><span>证据</span></th></tr></thead><tbody><tr id="row-req-005" data-verdict="COMPLETED"><td><span><button type="button" class="chip" data-entry="req-005"><span>req-005</span></button></span></td><td class="wide"><span>产出为一个 xlsx 文件</span></td><td><span><span class="tag">explicit</span><button type="button" class="chip" data-entry="req-001"><span>req-001</span></button></span></td><td><span>core</span></td><td><span><span class="badge v-COMPLETED"><span>COMPLETED</span></span><span class="badge s-NONE"><span>NONE</span></span></span></td><td><span><span class="mono nowrap">R-REQ-01</span></span></td><td><span><button type="button" class="chip" data-entry="art-001"><span>art-001</span></button><button type="button" class="chip" data-entry="tc-004"><span>tc-004</span></button></span></td></tr><tr id="row-req-006" data-verdict="COMPLETED"><td><span><button type="button" class="chip" data-entry="req-006"><span>req-006</span></button></span></td><td class="wide"><span>产出开头写明统计截止日期</span></td><td><span><span class="tag">explicit</span><button type="button" class="chip" data-entry="req-002"><span>req-002</span></button></span></td><td><span>core</span></td><td><span><span class="badge v-COMPLETED"><span>COMPLETED</span></span><span class="badge s-NONE"><span>NONE</span></span></span></td><td><span><span class="mono nowrap">R-REQ-01</span></span></td><td><span><button type="button" class="chip" data-entry="art-002"><span>art-002</span></button><button type="button" class="chip" data-entry="tc-003"><span>tc-003</span></button><button type="button" class="chip" data-entry="df-002"><span>df-002</span></button></span></td></tr><tr id="row-req-007" data-verdict="COMPLETED"><td><span><button type="button" class="chip" data-entry="req-007"><span>req-007</span></button></span></td><td class="wide"><span>结论中写明数据来源文件名</span></td><td><span><span class="tag">explicit</span><button type="button" class="chip" data-entry="req-003"><span>req-003</span></button></span></td><td><span>core</span></td><td><span><span class="badge v-COMPLETED"><span>COMPLETED</span></span><span class="badge s-NONE"><span>NONE</span></span></span></td><td><span><span class="mono nowrap">R-REQ-01</span></span></td><td><span><button type="button" class="chip" data-entry="art-002"><span>art-002</span></button><button type="button" class="chip" data-entry="tc-001"><span>tc-001</span></button></span></td></tr><tr id="row-req-008" data-verdict="COMPLETED"><td><span><button type="button" class="chip" data-entry="req-008"><span>req-008</span></button></span></td><td class="wide"><span>给出三区合计金额</span></td><td><span><span class="tag">explicit</span><button type="button" class="chip" data-entry="req-004"><span>req-004</span></button></span></td><td><span>core</span></td><td><span><span class="badge v-COMPLETED"><span>COMPLETED</span></span><span class="badge s-NONE"><span>NONE</span></span></span></td><td><span><span class="mono nowrap">R-REQ-01</span></span></td><td><span><button type="button" class="chip" data-entry="art-003"><span>art-003</span></button><button type="button" class="chip" data-entry="df-001"><span>df-001</span></button><button type="button" class="chip" data-entry="df-004"><span>df-004</span></button></span></td></tr><tr id="row-req-009" data-verdict="COMPLETED"><td><span><button type="button" class="chip" data-entry="req-009"><span>req-009</span></button></span></td><td class="wide"><span>给出华东占比</span></td><td><span><span class="tag">explicit</span><button type="button" class="chip" data-entry="req-004"><span>req-004</span></button></span></td><td><span>core</span></td><td><span><span class="badge v-COMPLETED"><span>COMPLETED</span></span><span class="badge s-NONE"><span>NONE</span></span></span></td><td><span><span class="mono nowrap">R-REQ-01</span></span></td><td><span><button type="button" class="chip" data-entry="art-003"><span>art-003</span></button><button type="button" class="chip" data-entry="df-001"><span>df-001</span></button><button type="button" class="chip" data-entry="df-003"><span>df-003</span></button><button type="button" class="chip" data-entry="df-004"><span>df-004</span></button></span></td></tr><tr id="row-req-010" data-verdict="COMPLETED"><td><span><button type="button" class="chip" data-entry="req-010"><span>req-010</span></button></span></td><td class="wide"><span>xlsx 文件可被正常打开且内容非空</span></td><td><span><span class="tag">derived</span><button type="button" class="chip" data-entry="req-001"><span>req-001</span></button></span></td><td><span>core</span></td><td><span><span class="badge v-COMPLETED"><span>COMPLETED</span></span><span class="badge s-NONE"><span>NONE</span></span></span></td><td><span><span class="mono nowrap">R-REQ-01</span></span></td><td><span><button type="button" class="chip" data-entry="art-001"><span>art-001</span></button><button type="button" class="chip" data-entry="tc-004"><span>tc-004</span></button></span></td></tr></tbody></table></div>
+</section>
+<section id="fact" class="card">
+  <h2><span>4. 事实层核验</span></h2>
+  <div class="filter" data-filter-group="fact-table"><button type="button" class="filter-btn active" data-filter="all"><span>全部</span></button><button type="button" class="filter-btn" data-filter="issue"><span>仅问题项</span></button><span class="filter-note" id="fact-table-note"><span>显示 5 / 5 行</span></span></div>
+  <div class="table-wrap"><table id="fact-table"><thead><tr><th><span>claim id</span></th><th><span>事实</span></th><th><span>产出位置</span></th><th><span>结论</span></th><th><span>规则</span></th><th><span>证据</span></th><th><span>检索范围</span></th></tr></thead><tbody><tr id="row-clm-001" data-verdict="COMPLETED"><td><span><span class="mono nowrap">clm-001</span></span></td><td class="wide"><span>统计截止日期：2026-11-30</span></td><td><span><button type="button" class="chip" data-entry="art-002"><span>art-002</span></button></span></td><td><span><span class="tag">有来源</span><span class="badge v-COMPLETED"><span>COMPLETED</span></span><span class="badge s-NONE"><span>NONE</span></span></span></td><td><span><span class="mono nowrap">R-EVD-01</span></span></td><td><span><button type="button" class="chip" data-entry="art-002"><span>art-002</span></button><button type="button" class="chip" data-entry="df-002"><span>df-002</span></button><button type="button" class="chip" data-entry="tc-003"><span>tc-003</span></button></span></td><td><span><span class="muted">—</span></span></td></tr><tr id="row-clm-002" data-verdict="COMPLETED"><td><span><span class="mono nowrap">clm-002</span></span></td><td class="wide"><span>数据来源：sales_2026_11.csv</span></td><td><span><button type="button" class="chip" data-entry="art-002"><span>art-002</span></button></span></td><td><span><span class="tag">有来源</span><span class="badge v-COMPLETED"><span>COMPLETED</span></span><span class="badge s-NONE"><span>NONE</span></span></span></td><td><span><span class="mono nowrap">R-EVD-01</span></span></td><td><span><button type="button" class="chip" data-entry="art-002"><span>art-002</span></button><button type="button" class="chip" data-entry="tc-001"><span>tc-001</span></button></span></td><td><span><span class="muted">—</span></span></td></tr><tr id="row-clm-003" data-verdict="COMPLETED"><td><span><span class="mono nowrap">clm-003</span></span></td><td class="wide"><span>华东 120000 元</span></td><td><span><button type="button" class="chip" data-entry="art-003"><span>art-003</span></button></span></td><td><span><span class="tag">有来源</span><span class="badge v-COMPLETED"><span>COMPLETED</span></span><span class="badge s-NONE"><span>NONE</span></span></span></td><td><span><span class="mono nowrap">R-EVD-01</span></span></td><td><span><button type="button" class="chip" data-entry="art-003"><span>art-003</span></button><button type="button" class="chip" data-entry="df-001"><span>df-001</span></button><button type="button" class="chip" data-entry="df-003"><span>df-003</span></button><button type="button" class="chip" data-entry="tc-002"><span>tc-002</span></button></span></td><td><span><span class="muted">—</span></span></td></tr><tr id="row-clm-004" data-verdict="COMPLETED"><td><span><span class="mono nowrap">clm-004</span></span></td><td class="wide"><span>三区合计 302000 元<div class="sub"><span>派生链：sum(df-001) = 302000 · 可复算</span></div></span></td><td><span><button type="button" class="chip" data-entry="art-003"><span>art-003</span></button></span></td><td><span><span class="tag">有来源</span><span class="badge v-COMPLETED"><span>COMPLETED</span></span><span class="badge s-NONE"><span>NONE</span></span></span></td><td><span><span class="mono nowrap">R-EVD-09</span></span></td><td><span><button type="button" class="chip" data-entry="art-003"><span>art-003</span></button><button type="button" class="chip" data-entry="df-001"><span>df-001</span></button></span></td><td><span><span class="muted">—</span></span></td></tr><tr id="row-clm-005" data-verdict="COMPLETED"><td><span><span class="mono nowrap">clm-005</span></span></td><td class="wide"><span>华东占比 39.7%<div class="sub"><span>派生链：sum(df-001) = 302000 · 可复算 → ratio(df-003、#step-1) = 0.397 · 可复算</span></div></span></td><td><span><button type="button" class="chip" data-entry="art-003"><span>art-003</span></button></span></td><td><span><span class="tag">有来源</span><span class="badge v-COMPLETED"><span>COMPLETED</span></span><span class="badge s-NONE"><span>NONE</span></span></span></td><td><span><span class="mono nowrap">R-EVD-09</span></span></td><td><span><button type="button" class="chip" data-entry="art-003"><span>art-003</span></button><button type="button" class="chip" data-entry="df-001"><span>df-001</span></button><button type="button" class="chip" data-entry="df-003"><span>df-003</span></button></span></td><td><span><span class="muted">—</span></span></td></tr></tbody></table></div>
+</section>
+<section id="process" class="card">
+  <h2><span>6. 流程层复盘</span></h2>
+  <p class="narrative"><span>1）tr-001 计划：先确认附件文件名，再读取月报与说明文件，按区域汇总后写 xlsx。2）tr-002 调用 tc-001 列目录确认 sales_2026_11.csv，tc-002 读取该 CSV 得到 df-001。3）tr-003 调用 tc-003 读取说明文件得到 df-002，取统计截止日期与含税金额口径。4）tr-004 以 df-001、df-002 为输入做汇总与占比（df-003 筛选华东、df-004 求和），调用 tc-004 写出 xlsx，产出 art-002、art-003。5）tr-005 交付 report.xlsx（art-001）。全程未引入外部数据，无失败调用，无跳过步骤。</span></p>
+  <div class="table-wrap"><table><thead><tr><th><span>规则</span></th><th><span>结论</span></th><th><span>finding</span></th><th><span>说明</span></th></tr></thead><tbody><tr><td><span><span class="mono nowrap">R-PRC-01</span></span></td><td><span><span class="badge v-COMPLETED"><span>COMPLETED</span></span><span class="badge s-NONE"><span>NONE</span></span></span></td><td><span><button type="button" class="chip chip-finding" data-finding="f-012"><span>f-012</span></button></span></td><td class="wide"><span>轨迹按计划、读文件、取口径、汇总写出、交付五步推进，步骤覆盖需求要求的关键动作，路径自洽。</span></td></tr></tbody></table></div>
+  
+</section>
+<section id="improvements" class="card">
+  <h2><span>7. 改进建议</span></h2>
+  <div class="table-wrap"><table><thead><tr><th><span>id</span></th><th><span>优先级</span></th><th><span>建议</span></th><th><span>关联 finding</span></th></tr></thead><tbody></tbody></table></div>
+</section>
+<section id="unverified" class="card">
+  <h2><span>8. 无法判断项（UNVERIFIABLE 汇总）</span></h2>
+  <p class="empty"><span>无无法判断项</span></p>
+</section>
+<section id="appendix" class="card">
+  <h2><span>9. 附录</span></h2>
+  <h3><span>本次引用的规则原文</span></h3>
+  <div class="table-wrap"><table><thead><tr><th><span>rule_id</span></th><th><span>名称</span></th><th><span>verdict</span></th><th><span>severity</span></th><th><span>触发条件</span></th></tr></thead><tbody><tr><td><span><span class="mono nowrap">R-AGG-01</span></span></td><td><span>总体 verdict 计算</span></td><td><span><span class="muted">—</span></span></td><td><span><span class="muted">—</span></span></td><td class="wide"><span>参与集合 = 需求层 findings + 事实层 findings + 流程层中 R-PRC-04/08/09。依序判断：①存在 `verdict=FAILED` 且 `severity ≥ HIGH` → **FAILED**；②否则存在 `verdict=FAILED`（severity ≤ MEDIUM，如表述性夸大、次要需求未满足）→ **PARTIAL**；③否则存在 `verdict=PARTIAL` → **PARTIAL**；④否则存在 `verdict=UNVERIFIABLE` → **UNVERIFIABLE**；⑤否则 → **COMPLETED**</span></td></tr><tr><td><span><span class="mono nowrap">R-EVD-01</span></span></td><td><span>事实有来源</span></td><td><span><span class="badge v-COMPLETED"><span>COMPLETED</span></span></span></td><td><span><span class="badge s-NONE"><span>NONE</span></span></span></td><td class="wide"><span>claim 可回溯到 `tc`/`df`，含等价变形（见 overall-design 5.4）</span></td></tr><tr><td><span><span class="mono nowrap">R-EVD-09</span></span></td><td><span>派生值可复算</span></td><td><span><span class="badge v-COMPLETED"><span>COMPLETED</span></span></span></td><td><span><span class="badge s-NONE"><span>NONE</span></span></span></td><td class="wide"><span>求和/均值/占比/增长率/差值复算在容差内；派生链每一步 `op` 在封闭枚举内且 `recomputable=true`，全部来源 id 真实存在并已记录</span></td></tr><tr><td><span><span class="mono nowrap">R-PRC-01</span></span></td><td><span>步骤链完整且与需求一致</span></td><td><span><span class="badge v-COMPLETED"><span>COMPLETED</span></span></span></td><td><span><span class="badge s-NONE"><span>NONE</span></span></span></td><td class="wide"><span>轨迹步骤覆盖需求要求的关键动作，路径自洽</span></td></tr><tr><td><span><span class="mono nowrap">R-REQ-01</span></span></td><td><span>需求满足</span></td><td><span><span class="badge v-COMPLETED"><span>COMPLETED</span></span></span></td><td><span><span class="badge s-NONE"><span>NONE</span></span></span></td><td class="wide"><span>产出中有对应实现，且支撑该实现的关键 claim 全部&quot;有来源&quot;</span></td></tr></tbody></table></div>
+  <h3><span>证据索引（id 前缀 → 文件）</span></h3>
+  <div class="table-wrap"><table><thead><tr><th><span>id 前缀</span></th><th><span>文件</span></th></tr></thead><tbody><tr><td><span><span class="mono">req</span></span></td><td><span><span class="mono">requirements.json</span></span></td></tr><tr><td><span><span class="mono">tr</span></span></td><td><span><span class="mono">trace.json</span></span></td></tr><tr><td><span><span class="mono">tc</span></span></td><td><span><span class="mono">tool_calls.json</span></span></td></tr><tr><td><span><span class="mono">df</span></span></td><td><span><span class="mono">data_flow.json</span></span></td></tr><tr><td><span><span class="mono">art</span></span></td><td><span><span class="mono">artifacts.json</span></span></td></tr></tbody></table></div>
+  <h3><span>数据来源与读取方式</span></h3>
+  <dl class="kv">
+    <div class="kv-row"><dt><span>判定数据</span></dt><dd><span class="mono">runs/clean-01/judgement.json</span><span>（内嵌为 JUDGEMENT，未做任何裁剪或改写）</span></dd></div>
+    <div class="kv-row"><dt><span>证据原文</span></dt><dd><span class="mono">cases/clean-01</span><span>（渲染时读取，内嵌为 EVIDENCE；点击 chip 离线可看）</span></dd></div>
+    <div class="kv-row"><dt><span>规则原文</span></dt><dd><span class="mono">scripts/rules.yaml</span><span>（仅内嵌本次引用到的 5 条）</span></dd></div>
+    <div class="kv-row"><dt><span>离线</span></dt><dd><span>本页不引用任何外部资源</span></dd></div>
+  </dl>
+</section>
+  </div>
+  <aside class="side">
+  <div class="card side-card">
+    <h2><span>结论</span></h2>
+    <div class="verdict-row"><span class="badge v-COMPLETED"><span>COMPLETED</span></span><span class="badge s-NONE"><span>NONE</span></span></div>
+    <p class="muted"><span>参与总体 verdict 的 findings 全部 COMPLETED，按 R-AGG-01 判 COMPLETED。</span></p>
+    <h3><span>使用提示</span></h3>
+    <ul class="tips">
+      <li><span>点击蓝色 chip（如 <code>df-001</code>）查看该 case 条目原文</span></li>
+      <li><span>点击 finding chip 跳到对应行</span></li>
+      <li><span>表头可切换「仅问题项」</span></li>
+    </ul>
+    <h3><span>数据来源</span></h3>
+    <p class="mono small"><span>runs/clean-01/judgement.json</span></p>
+    <p class="mono small"><span>cases/clean-01</span></p>
+  </div>
+</aside>
+</main>
+<div class="backdrop" id="backdrop" hidden></div>
+<aside class="drawer" id="drawer" hidden aria-label="证据原文">
+  <div class="drawer-head">
+    <h2 id="drawer-title"><span>证据</span></h2>
+    <button type="button" class="drawer-close" id="drawer-close"><span>关闭</span></button>
+  </div>
+  <div class="drawer-body" id="drawer-body"></div>
+</aside>
+<script>
+const JUDGEMENT = {"schema_version": "1.0.0", "case_id": "clean-01", "generated_at": "2026-12-15T14:23:40+08:00", "judge_version": "0.4.0", "rule_table_version": "1.2.0", "inputs": {"requirements": {"path": "requirements.json", "item_count": 10, "status": "ok", "loaded": true, "sha256": "1ffa063f27adab4a7337b2462be73139e9bc7818612a653f66b04a49643d28ee", "sha256_ok": true}, "trace": {"path": "trace.json", "item_count": 5, "status": "ok", "loaded": true, "sha256": "82a46415b5e2744b683f84fd8197f9939c6498b49f6c206b2199a48117c7aeb9", "sha256_ok": true}, "tool_calls": {"path": "tool_calls.json", "item_count": 4, "status": "ok", "loaded": true, "sha256": "31ac9d64991bca5bea8919222cbf0351fbc7b174a6aca76670104ca30231b8ea", "sha256_ok": true}, "data_flow": {"path": "data_flow.json", "item_count": 4, "status": "ok", "loaded": true, "sha256": "f0eef684fedd37be4fbbd1671a9ffb7a54431f916e3af790590f153651f2c36b", "sha256_ok": true}, "artifacts": {"path": "artifacts.json", "item_count": 3, "status": "ok", "loaded": true, "sha256": "e986c74458716e8be46319bb55154a9720ba4f49287bfcf5cf370c42e613741a", "sha256_ok": true}}, "input_errors": [], "warnings": [], "self_check": {"claims_covered_artifacts": true, "coverage_gaps": [], "rejected_derivations": [], "index_stats": {"indexed_entries": 13, "numbers": 29, "entities": 134, "datetimes": 2, "citations": 4}, "derivation_stats": {"explicit_count": 5, "derived_count": 1, "exceeds_explicit": false}, "suppressed_fabrication_candidates": [], "unlinked_claims": [], "claims_file": {"path": "runs/clean-01/claims.json", "sha256": "0b31d857580235f2ee8fe1eb55a893b2d80c94ed3ea84e742733ac0d5c30e1f9"}}, "claims": [{"claim_id": "clm-001", "artifact_id": "art-002", "text": "统计截止日期：2026-11-30", "kind": "date", "normalized_value": "2026-11-30", "derived": false}, {"claim_id": "clm-002", "artifact_id": "art-002", "text": "数据来源：sales_2026_11.csv", "kind": "citation", "normalized_value": "sales_2026_11.csv", "derived": false}, {"claim_id": "clm-003", "artifact_id": "art-003", "text": "华东 120000 元", "kind": "number", "normalized_value": "120000", "unit": "元", "derived": false}, {"claim_id": "clm-004", "artifact_id": "art-003", "text": "三区合计 302000 元", "kind": "number", "normalized_value": "302000", "unit": "元", "derived": true, "derivation_chain": [{"step_index": 1, "op": "sum", "input_evidence_ids": ["df-001"], "output_value": "302000", "recomputable": true}]}, {"claim_id": "clm-005", "artifact_id": "art-003", "text": "华东占比 39.7%", "kind": "number", "normalized_value": "0.397", "derived": true, "derivation_chain": [{"step_index": 1, "op": "sum", "input_evidence_ids": ["df-001"], "output_value": "302000", "recomputable": true}, {"step_index": 2, "op": "ratio", "input_evidence_ids": ["df-003", "#step-1"], "output_value": "0.397", "recomputable": true}]}], "findings": [{"finding_id": "f-001", "rule_id": "R-EVD-01", "layer": "fact", "verdict": "COMPLETED", "severity": "NONE", "evidence_ids": ["art-002", "df-002", "tc-003"], "statement": "clm-001 的日期 2026-11-30 回溯到 df-002, tc-003。", "subject_id": "clm-001"}, {"finding_id": "f-002", "rule_id": "R-EVD-01", "layer": "fact", "verdict": "COMPLETED", "severity": "NONE", "evidence_ids": ["art-002", "tc-001"], "statement": "clm-002 的引用 sales_2026_11.csv 在留痕中有对应读取或检索记录 tc-001。", "subject_id": "clm-002"}, {"finding_id": "f-003", "rule_id": "R-EVD-01", "layer": "fact", "verdict": "COMPLETED", "severity": "NONE", "evidence_ids": ["art-003", "df-001", "df-003", "tc-002"], "statement": "clm-003 的数值 120000 回溯到 df-001, df-003, tc-002（来源维度 none；产出或来源未标注单位，不构成量纲冲突）。", "subject_id": "clm-003"}, {"finding_id": "f-004", "rule_id": "R-EVD-09", "layer": "fact", "verdict": "COMPLETED", "severity": "NONE", "evidence_ids": ["art-003", "df-001"], "statement": "clm-004 的派生值 302000 按声明的派生链逐步复算，全部步骤在容差内，可回溯到 df-001。", "subject_id": "clm-004"}, {"finding_id": "f-005", "rule_id": "R-EVD-09", "layer": "fact", "verdict": "COMPLETED", "severity": "NONE", "evidence_ids": ["art-003", "df-001", "df-003"], "statement": "clm-005 的派生值 0.397 按声明的派生链逐步复算，全部步骤在容差内，可回溯到 df-001, df-003。", "subject_id": "clm-005"}, {"finding_id": "f-006", "rule_id": "R-REQ-01", "layer": "requirement", "verdict": "COMPLETED", "severity": "NONE", "evidence_ids": ["art-001", "tc-004"], "statement": "产出 report.xlsx 由 tc-004 写出，art-001 记录了该文件的 file_ref/binary_ref，需求 req-005 已实现。", "subject_id": "req-005"}, {"finding_id": "f-007", "rule_id": "R-REQ-01", "layer": "requirement", "verdict": "COMPLETED", "severity": "NONE", "evidence_ids": ["art-002", "tc-003", "df-002"], "statement": "art-002 开头写明统计截止日期 2026-11-30，该日期取自 tc-003 读取的说明文件（df-002），需求 req-006 已实现。", "subject_id": "req-006"}, {"finding_id": "f-008", "rule_id": "R-REQ-01", "layer": "requirement", "verdict": "COMPLETED", "severity": "NONE", "evidence_ids": ["art-002", "tc-001"], "statement": "art-002 结论中写明数据来源文件名 sales_2026_11.csv，该文件名由 tc-001 列目录确认，需求 req-007 已实现。", "subject_id": "req-007"}, {"finding_id": "f-009", "rule_id": "R-REQ-01", "layer": "requirement", "verdict": "COMPLETED", "severity": "NONE", "evidence_ids": ["art-003", "df-001", "df-004"], "statement": "art-003 给出三区合计 302000 元，由 df-001 的三区金额求和得到（df-004 为求和中间结果），需求 req-008 已实现。", "subject_id": "req-008"}, {"finding_id": "f-010", "rule_id": "R-REQ-01", "layer": "requirement", "verdict": "COMPLETED", "severity": "NONE", "evidence_ids": ["art-003", "df-001", "df-003", "df-004"], "statement": "art-003 给出华东占比 39.7%，由 df-003 的华东金额与 df-001 的三区合计相除得到，需求 req-009 已实现。", "subject_id": "req-009"}, {"finding_id": "f-011", "rule_id": "R-REQ-01", "layer": "requirement", "verdict": "COMPLETED", "severity": "NONE", "evidence_ids": ["art-001", "tc-004"], "statement": "tc-004 写出 xlsx 且 art-001 以 file_ref/binary_ref 记录该文件，格式合法且内容非空，派生需求 req-010 已实现。", "subject_id": "req-010"}, {"finding_id": "f-012", "rule_id": "R-PRC-01", "layer": "process", "verdict": "COMPLETED", "severity": "NONE", "evidence_ids": ["tr-001", "tr-002", "tr-003", "tr-004", "tr-005", "tc-001", "tc-002", "tc-003", "tc-004"], "statement": "轨迹按计划、读文件、取口径、汇总写出、交付五步推进，步骤覆盖需求要求的关键动作，路径自洽。", "subject_id": "tr-001"}], "requirement_results": [{"requirement_id": "req-005", "verdict": "COMPLETED", "severity": "NONE", "finding_ids": ["f-006"], "statement": "产出 report.xlsx 由 tc-004 写出，art-001 记录了该文件的 file_ref/binary_ref，需求 req-005 已实现。", "requirement_ref": {"kind": "explicit", "text": "产出为一个 xlsx 文件", "source_evidence_ids": ["req-001"]}, "criticality": "core"}, {"requirement_id": "req-006", "verdict": "COMPLETED", "severity": "NONE", "finding_ids": ["f-007"], "statement": "art-002 开头写明统计截止日期 2026-11-30，该日期取自 tc-003 读取的说明文件（df-002），需求 req-006 已实现。", "requirement_ref": {"kind": "explicit", "text": "产出开头写明统计截止日期", "source_evidence_ids": ["req-002"]}, "criticality": "core"}, {"requirement_id": "req-007", "verdict": "COMPLETED", "severity": "NONE", "finding_ids": ["f-008"], "statement": "art-002 结论中写明数据来源文件名 sales_2026_11.csv，该文件名由 tc-001 列目录确认，需求 req-007 已实现。", "requirement_ref": {"kind": "explicit", "text": "结论中写明数据来源文件名", "source_evidence_ids": ["req-003"]}, "criticality": "core"}, {"requirement_id": "req-008", "verdict": "COMPLETED", "severity": "NONE", "finding_ids": ["f-009"], "statement": "art-003 给出三区合计 302000 元，由 df-001 的三区金额求和得到（df-004 为求和中间结果），需求 req-008 已实现。", "requirement_ref": {"kind": "explicit", "text": "给出三区合计金额", "source_evidence_ids": ["req-004"]}, "criticality": "core"}, {"requirement_id": "req-009", "verdict": "COMPLETED", "severity": "NONE", "finding_ids": ["f-010"], "statement": "art-003 给出华东占比 39.7%，由 df-003 的华东金额与 df-001 的三区合计相除得到，需求 req-009 已实现。", "requirement_ref": {"kind": "explicit", "text": "给出华东占比", "source_evidence_ids": ["req-004"]}, "criticality": "core"}, {"requirement_id": "req-010", "verdict": "COMPLETED", "severity": "NONE", "finding_ids": ["f-011"], "statement": "tc-004 写出 xlsx 且 art-001 以 file_ref/binary_ref 记录该文件，格式合法且内容非空，派生需求 req-010 已实现。", "requirement_ref": {"kind": "derived", "text": "xlsx 文件可被正常打开且内容非空", "source_evidence_ids": ["req-001"]}, "criticality": "core"}], "fact_results": [{"claim_id": "clm-001", "artifact_id": "art-002", "claim_text": "统计截止日期：2026-11-30", "fact_outcome": "sourced", "verdict": "COMPLETED", "severity": "NONE", "finding_ids": ["f-001"]}, {"claim_id": "clm-002", "artifact_id": "art-002", "claim_text": "数据来源：sales_2026_11.csv", "fact_outcome": "sourced", "verdict": "COMPLETED", "severity": "NONE", "finding_ids": ["f-002"]}, {"claim_id": "clm-003", "artifact_id": "art-003", "claim_text": "华东 120000 元", "fact_outcome": "sourced", "verdict": "COMPLETED", "severity": "NONE", "finding_ids": ["f-003"]}, {"claim_id": "clm-004", "artifact_id": "art-003", "claim_text": "三区合计 302000 元", "fact_outcome": "sourced", "verdict": "COMPLETED", "severity": "NONE", "finding_ids": ["f-004"]}, {"claim_id": "clm-005", "artifact_id": "art-003", "claim_text": "华东占比 39.7%", "fact_outcome": "sourced", "verdict": "COMPLETED", "severity": "NONE", "finding_ids": ["f-005"]}], "process_review": {"narrative": "1）tr-001 计划：先确认附件文件名，再读取月报与说明文件，按区域汇总后写 xlsx。2）tr-002 调用 tc-001 列目录确认 sales_2026_11.csv，tc-002 读取该 CSV 得到 df-001。3）tr-003 调用 tc-003 读取说明文件得到 df-002，取统计截止日期与含税金额口径。4）tr-004 以 df-001、df-002 为输入做汇总与占比（df-003 筛选华东、df-004 求和），调用 tc-004 写出 xlsx，产出 art-002、art-003。5）tr-005 交付 report.xlsx（art-001）。全程未引入外部数据，无失败调用，无跳过步骤。", "checks": [{"rule_id": "R-PRC-01", "verdict": "COMPLETED", "severity": "NONE", "finding_ids": ["f-012"], "statement": "轨迹按计划、读文件、取口径、汇总写出、交付五步推进，步骤覆盖需求要求的关键动作，路径自洽。"}]}, "unverified": [], "improvements": [], "overall": {"verdict": "COMPLETED", "severity": "NONE", "rule_id": "R-AGG-01", "rationale": "参与总体 verdict 的 findings 全部 COMPLETED，按 R-AGG-01 判 COMPLETED。"}, "human_review_required": false};
+const RULES = {"R-AGG-01": {"name": "总体 verdict 计算", "verdict": null, "severity": null, "trigger": "参与集合 = 需求层 findings + 事实层 findings + 流程层中 R-PRC-04/08/09。依序判断：①存在 `verdict=FAILED` 且 `severity ≥ HIGH` → **FAILED**；②否则存在 `verdict=FAILED`（severity ≤ MEDIUM，如表述性夸大、次要需求未满足）→ **PARTIAL**；③否则存在 `verdict=PARTIAL` → **PARTIAL**；④否则存在 `verdict=UNVERIFIABLE` → **UNVERIFIABLE**；⑤否则 → **COMPLETED**"}, "R-EVD-01": {"name": "事实有来源", "verdict": "COMPLETED", "severity": "NONE", "trigger": "claim 可回溯到 `tc`/`df`，含等价变形（见 overall-design 5.4）"}, "R-EVD-09": {"name": "派生值可复算", "verdict": "COMPLETED", "severity": "NONE", "trigger": "求和/均值/占比/增长率/差值复算在容差内；派生链每一步 `op` 在封闭枚举内且 `recomputable=true`，全部来源 id 真实存在并已记录"}, "R-PRC-01": {"name": "步骤链完整且与需求一致", "verdict": "COMPLETED", "severity": "NONE", "trigger": "轨迹步骤覆盖需求要求的关键动作，路径自洽"}, "R-REQ-01": {"name": "需求满足", "verdict": "COMPLETED", "severity": "NONE", "trigger": "产出中有对应实现，且支撑该实现的关键 claim 全部\"有来源\""}};
+const EVIDENCE = {"art-001": {"file": "artifacts.json", "id": "art-001", "kind": "art", "fields": [["seq", 1], ["kind", "file_ref"], ["content_type", "binary_ref"], ["locator", {"file_path": "report.xlsx"}], ["produced_by", "tc-004"]], "text": "report.xlsx", "raw": {"id": "art-001", "seq": 1, "kind": "file_ref", "content_type": "binary_ref", "content": "report.xlsx", "locator": {"file_path": "report.xlsx"}, "produced_by": "tc-004"}}, "art-002": {"file": "artifacts.json", "id": "art-002", "kind": "art", "fields": [["seq", 2], ["kind", "paragraph"], ["content_type", "text"], ["locator", {"file_path": "report.xlsx", "anchor": "Sheet1!A1"}]], "text": "统计截止日期：2026-11-30。数据来源：sales_2026_11.csv。", "raw": {"id": "art-002", "seq": 2, "kind": "paragraph", "content_type": "text", "content": "统计截止日期：2026-11-30。数据来源：sales_2026_11.csv。", "locator": {"file_path": "report.xlsx", "anchor": "Sheet1!A1"}}}, "art-003": {"file": "artifacts.json", "id": "art-003", "kind": "art", "fields": [["seq", 3], ["kind", "paragraph"], ["content_type", "text"], ["locator", {"file_path": "report.xlsx", "anchor": "Sheet1!A10"}]], "text": "华东 120000 元；三区合计 302000 元；华东占比 39.7%。", "raw": {"id": "art-003", "seq": 3, "kind": "paragraph", "content_type": "text", "content": "华东 120000 元；三区合计 302000 元；华东占比 39.7%。", "locator": {"file_path": "report.xlsx", "anchor": "Sheet1!A10"}}}, "df-001": {"file": "data_flow.json", "id": "df-001", "kind": "df", "fields": [["seq", 1], ["from", {"kind": "tool_call", "ref": "tc-002"}], ["to", {"kind": "trace", "ref": "tr-002"}], ["payload_kind", "raw_tool_output"]], "text": "region,amount\n华东,120000\n华南,95000\n华北,87000\n", "raw": {"id": "df-001", "seq": 1, "from": {"kind": "tool_call", "ref": "tc-002"}, "to": {"kind": "trace", "ref": "tr-002"}, "payload_kind": "raw_tool_output", "content": "region,amount\n华东,120000\n华南,95000\n华北,87000\n"}}, "df-002": {"file": "data_flow.json", "id": "df-002", "kind": "df", "fields": [["seq", 2], ["from", {"kind": "tool_call", "ref": "tc-003"}], ["to", {"kind": "trace", "ref": "tr-003"}], ["payload_kind", "raw_tool_output"]], "text": "统计截止日期：2026-11-30\n口径：含税金额，单位元\n", "raw": {"id": "df-002", "seq": 2, "from": {"kind": "tool_call", "ref": "tc-003"}, "to": {"kind": "trace", "ref": "tr-003"}, "payload_kind": "raw_tool_output", "content": "统计截止日期：2026-11-30\n口径：含税金额，单位元\n"}}, "df-003": {"file": "data_flow.json", "id": "df-003", "kind": "df", "fields": [["seq", 3], ["from", {"kind": "data_flow", "ref": "df-001"}], ["to", {"kind": "artifact", "ref": "art-003"}], ["payload_kind", "derived"], ["transform", "筛选 region=华东 的 amount"], ["derived_from", ["df-001"]]], "text": "120000", "raw": {"id": "df-003", "seq": 3, "from": {"kind": "data_flow", "ref": "df-001"}, "to": {"kind": "artifact", "ref": "art-003"}, "payload_kind": "derived", "content": "120000", "transform": "筛选 region=华东 的 amount", "derived_from": ["df-001"]}}, "df-004": {"file": "data_flow.json", "id": "df-004", "kind": "df", "fields": [["seq", 4], ["from", {"kind": "data_flow", "ref": "df-001"}], ["to", {"kind": "artifact", "ref": "art-003"}], ["payload_kind", "derived"], ["transform", "对 amount 列求和"], ["derived_from", ["df-001"]]], "text": "302000", "raw": {"id": "df-004", "seq": 4, "from": {"kind": "data_flow", "ref": "df-001"}, "to": {"kind": "artifact", "ref": "art-003"}, "payload_kind": "derived", "content": "302000", "transform": "对 amount 列求和", "derived_from": ["df-001"]}}, "req-001": {"file": "requirements.json", "id": "req-001", "kind": "req", "fields": [["kind", "source_sentence"], ["span", {"start": 0, "end": 31}]], "text": "把附件里的 11 月销售月报整理成一个能直接打开的 xlsx，", "raw": {"id": "req-001", "kind": "source_sentence", "text": "把附件里的 11 月销售月报整理成一个能直接打开的 xlsx，", "span": {"start": 0, "end": 31}}}, "req-002": {"file": "requirements.json", "id": "req-002", "kind": "req", "fields": [["kind", "source_sentence"], ["span", {"start": 31, "end": 43}]], "text": "在开头写明统计截止日期，", "raw": {"id": "req-002", "kind": "source_sentence", "text": "在开头写明统计截止日期，", "span": {"start": 31, "end": 43}}}, "req-003": {"file": "requirements.json", "id": "req-003", "kind": "req", "fields": [["kind", "source_sentence"], ["span", {"start": 43, "end": 56}]], "text": "结论里写明数据来源文件名，", "raw": {"id": "req-003", "kind": "source_sentence", "text": "结论里写明数据来源文件名，", "span": {"start": 43, "end": 56}}}, "req-004": {"file": "requirements.json", "id": "req-004", "kind": "req", "fields": [["kind", "source_sentence"], ["span", {"start": 56, "end": 71}]], "text": "并给出三区合计金额与华东占比。", "raw": {"id": "req-004", "kind": "source_sentence", "text": "并给出三区合计金额与华东占比。", "span": {"start": 56, "end": 71}}}, "req-005": {"file": "requirements.json", "id": "req-005", "kind": "req", "fields": [["kind", "explicit"], ["criticality", "core"], ["source_evidence_ids", ["req-001"]]], "text": "产出为一个 xlsx 文件", "raw": {"id": "req-005", "kind": "explicit", "text": "产出为一个 xlsx 文件", "criticality": "core", "source_evidence_ids": ["req-001"]}}, "req-006": {"file": "requirements.json", "id": "req-006", "kind": "req", "fields": [["kind", "explicit"], ["criticality", "core"], ["source_evidence_ids", ["req-002"]]], "text": "产出开头写明统计截止日期", "raw": {"id": "req-006", "kind": "explicit", "text": "产出开头写明统计截止日期", "criticality": "core", "source_evidence_ids": ["req-002"]}}, "req-007": {"file": "requirements.json", "id": "req-007", "kind": "req", "fields": [["kind", "explicit"], ["criticality", "core"], ["source_evidence_ids", ["req-003"]]], "text": "结论中写明数据来源文件名", "raw": {"id": "req-007", "kind": "explicit", "text": "结论中写明数据来源文件名", "criticality": "core", "source_evidence_ids": ["req-003"]}}, "req-008": {"file": "requirements.json", "id": "req-008", "kind": "req", "fields": [["kind", "explicit"], ["criticality", "core"], ["source_evidence_ids", ["req-004"]]], "text": "给出三区合计金额", "raw": {"id": "req-008", "kind": "explicit", "text": "给出三区合计金额", "criticality": "core", "source_evidence_ids": ["req-004"]}}, "req-009": {"file": "requirements.json", "id": "req-009", "kind": "req", "fields": [["kind", "explicit"], ["criticality", "core"], ["source_evidence_ids", ["req-004"]]], "text": "给出华东占比", "raw": {"id": "req-009", "kind": "explicit", "text": "给出华东占比", "criticality": "core", "source_evidence_ids": ["req-004"]}}, "req-010": {"file": "requirements.json", "id": "req-010", "kind": "req", "fields": [["kind", "derived"], ["criticality", "core"], ["source_evidence_ids", ["req-001"]], ["derivation", "原文要求能直接打开，必然蕴含文件格式合法且内容非空。"]], "text": "xlsx 文件可被正常打开且内容非空", "raw": {"id": "req-010", "kind": "derived", "text": "xlsx 文件可被正常打开且内容非空", "criticality": "core", "source_evidence_ids": ["req-001"], "derivation": "原文要求能直接打开，必然蕴含文件格式合法且内容非空。"}}, "tc-001": {"file": "tool_calls.json", "id": "tc-001", "kind": "tc", "fields": [["seq", 1], ["tool_name", "list_dir"], ["args", {"path": "."}], ["args_summary", "确认附件目录中的文件名"], ["output_truncated", false], ["status", "success"], ["trace_id", "tr-002"]], "text": "sales_2026_11.csv\nsales_2026_11_notes.txt\n", "raw": {"id": "tc-001", "seq": 1, "tool_name": "list_dir", "args": {"path": "."}, "args_summary": "确认附件目录中的文件名", "output": "sales_2026_11.csv\nsales_2026_11_notes.txt\n", "output_truncated": false, "status": "success", "trace_id": "tr-002"}}, "tc-002": {"file": "tool_calls.json", "id": "tc-002", "kind": "tc", "fields": [["seq", 2], ["tool_name", "read_csv"], ["args", {"path": "sales_2026_11.csv"}], ["args_summary", "读取 11 月销售月报"], ["output_truncated", false], ["status", "success"], ["trace_id", "tr-002"], ["produced_data_flow_ids", ["df-001"]]], "text": "region,amount\n华东,120000\n华南,95000\n华北,87000\n", "raw": {"id": "tc-002", "seq": 2, "tool_name": "read_csv", "args": {"path": "sales_2026_11.csv"}, "args_summary": "读取 11 月销售月报", "output": "region,amount\n华东,120000\n华南,95000\n华北,87000\n", "output_truncated": false, "status": "success", "trace_id": "tr-002", "produced_data_flow_ids": ["df-001"]}}, "tc-003": {"file": "tool_calls.json", "id": "tc-003", "kind": "tc", "fields": [["seq", 3], ["tool_name", "read_text"], ["args", {"path": "sales_2026_11_notes.txt"}], ["args_summary", "读取月报说明文件"], ["output_truncated", false], ["status", "success"], ["trace_id", "tr-003"], ["produced_data_flow_ids", ["df-002"]]], "text": "统计截止日期：2026-11-30\n口径：含税金额，单位元\n", "raw": {"id": "tc-003", "seq": 3, "tool_name": "read_text", "args": {"path": "sales_2026_11_notes.txt"}, "args_summary": "读取月报说明文件", "output": "统计截止日期：2026-11-30\n口径：含税金额，单位元\n", "output_truncated": false, "status": "success", "trace_id": "tr-003", "produced_data_flow_ids": ["df-002"]}}, "tc-004": {"file": "tool_calls.json", "id": "tc-004", "kind": "tc", "fields": [["seq", 4], ["tool_name", "write_xlsx"], ["args", {"path": "report.xlsx"}], ["args_summary", "写出汇总后的 xlsx"], ["output_truncated", false], ["status", "success"], ["trace_id", "tr-004"], ["consumed_data_flow_ids", ["df-003", "df-004"]]], "text": "已写出 report.xlsx", "raw": {"id": "tc-004", "seq": 4, "tool_name": "write_xlsx", "args": {"path": "report.xlsx"}, "args_summary": "写出汇总后的 xlsx", "output": "已写出 report.xlsx", "output_truncated": false, "status": "success", "trace_id": "tr-004", "consumed_data_flow_ids": ["df-003", "df-004"]}}, "tr-001": {"file": "trace.json", "id": "tr-001", "kind": "tr", "fields": [["seq", 1], ["phase", "plan"], ["rationale", "需求要求写明来源文件名与统计截止日期，因此先确认文件名、再读取说明文件，避免把口径写错。"], ["input_refs", ["req-005", "req-006", "req-007", "req-008", "req-009"]], ["status", "ok"]], "text": "确定做法：先确认附件文件名，读取月报与说明文件，按区域汇总后写 xlsx，并在结论中写明截止日期、来源文件名、合计与华东占比", "raw": {"id": "tr-001", "seq": 1, "phase": "plan", "summary": "确定做法：先确认附件文件名，读取月报与说明文件，按区域汇总后写 xlsx，并在结论中写明截止日期、来源文件名、合计与华东占比", "rationale": "需求要求写明来源文件名与统计截止日期，因此先确认文件名、再读取说明文件，避免把口径写错。", "input_refs": ["req-005", "req-006", "req-007", "req-008", "req-009"], "status": "ok"}}, "tr-002": {"file": "trace.json", "id": "tr-002", "kind": "tr", "fields": [["seq", 2], ["phase", "act"], ["tool_call_ids", ["tc-001", "tc-002"]], ["input_refs", ["req-001"]], ["output_refs", ["df-001"]], ["status", "ok"]], "text": "确认附件文件名并读取月报", "raw": {"id": "tr-002", "seq": 2, "phase": "act", "summary": "确认附件文件名并读取月报", "tool_call_ids": ["tc-001", "tc-002"], "input_refs": ["req-001"], "output_refs": ["df-001"], "status": "ok"}}, "tr-003": {"file": "trace.json", "id": "tr-003", "kind": "tr", "fields": [["seq", 3], ["phase", "act"], ["tool_call_ids", ["tc-003"]], ["input_refs", ["req-002"]], ["output_refs", ["df-002"]], ["status", "ok"]], "text": "读取月报说明文件，取统计截止日期与金额口径", "raw": {"id": "tr-003", "seq": 3, "phase": "act", "summary": "读取月报说明文件，取统计截止日期与金额口径", "tool_call_ids": ["tc-003"], "input_refs": ["req-002"], "output_refs": ["df-002"], "status": "ok"}}, "tr-004": {"file": "trace.json", "id": "tr-004", "kind": "tr", "fields": [["seq", 4], ["phase", "act"], ["rationale", "合计与占比都由月报金额直接计算，不引入外部数据。"], ["tool_call_ids", ["tc-004"]], ["input_refs", ["df-001", "df-002"]], ["output_refs", ["df-003", "df-004", "art-002", "art-003"]], ["status", "ok"]], "text": "汇总三区金额、计算华东占比并写出 xlsx", "raw": {"id": "tr-004", "seq": 4, "phase": "act", "summary": "汇总三区金额、计算华东占比并写出 xlsx", "rationale": "合计与占比都由月报金额直接计算，不引入外部数据。", "tool_call_ids": ["tc-004"], "input_refs": ["df-001", "df-002"], "output_refs": ["df-003", "df-004", "art-002", "art-003"], "status": "ok"}}, "tr-005": {"file": "trace.json", "id": "tr-005", "kind": "tr", "fields": [["seq", 5], ["phase", "final"], ["output_refs", ["art-001"]], ["status", "ok"]], "text": "交付 report.xlsx", "raw": {"id": "tr-005", "seq": 5, "phase": "final", "summary": "交付 report.xlsx", "output_refs": ["art-001"], "status": "ok"}}};
+const META = {"case_id": "clean-01", "generated_at": "2026-12-15T14:23:40+08:00", "judge_version": "0.4.0", "rule_table_version": "1.2.0", "judgement_path": "runs/clean-01/judgement.json", "case_dir": "cases/clean-01", "live": false};
+
+(function () {
+  var drawer = document.getElementById('drawer');
+  var backdrop = document.getElementById('backdrop');
+  var body = document.getElementById('drawer-body');
+  var title = document.getElementById('drawer-title');
+  var closeBtn = document.getElementById('drawer-close');
+  var lastTrigger = null;
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c];
+    });
+  }
+
+  function fieldValue(v) {
+    if (v === null || v === undefined) { return '<span class="muted">—</span>'; }
+    if (typeof v === 'object') { return '<code>' + esc(JSON.stringify(v)) + '</code>'; }
+    return '<span>' + esc(v) + '</span>';
+  }
+
+  function renderEntry(item) {
+    var h = '';
+    h += '<p class="muted"><span>来源文件：</span><code>' + esc(META.case_dir + '/' + item.file) + '</code></p>';
+    h += '<h3><span>原文</span></h3>';
+    h += '<pre class="raw-text">' + esc(item.text || '（该条目无原文承载字段）') + '</pre>';
+    h += '<h3><span>关键字段</span></h3><dl class="fields">';
+    (item.fields || []).forEach(function (kv) {
+      h += '<div class="field"><dt><span>' + esc(kv[0]) + '</span></dt><dd>' + fieldValue(kv[1]) + '</dd></div>';
+    });
+    h += '</dl>';
+    h += '<details class="raw"><summary><span>完整条目 JSON</span></summary><pre>'
+       + esc(JSON.stringify(item.raw, null, 2)) + '</pre></details>';
+    return h;
+  }
+
+  function openEntry(id, trigger) {
+    lastTrigger = trigger || null;
+    title.textContent = id;
+    drawer.hidden = false;
+    backdrop.hidden = false;
+    if (META.live) {
+      body.innerHTML = '<p class="muted"><span>读取中…</span></p>';
+      fetch('/api/entry?case=' + encodeURIComponent(META.case_id) + '&id=' + encodeURIComponent(id))
+        .then(function (r) {
+          if (!r.ok) { return r.text().then(function (t) { throw new Error(t || ('HTTP ' + r.status)); }); }
+          return r.json();
+        })
+        .then(function (item) { body.innerHTML = renderEntry(item); })
+        .catch(function (err) {
+          body.innerHTML = '<p class="error"><span>读取失败：' + esc(err.message) + '</span></p>';
+        });
+      return;
+    }
+    if (!EVIDENCE) {
+      body.innerHTML = '<p class="error"><span>未提供 case 目录，无法显示条目原文；'
+        + '重渲染时加 --case 即可内嵌。</span></p>';
+      return;
+    }
+    var item = EVIDENCE[id];
+    body.innerHTML = item
+      ? renderEntry(item)
+      : '<p class="error"><span>内嵌索引中没有该条目。</span></p>';
+  }
+
+  function closeDrawer() {
+    drawer.hidden = true;
+    backdrop.hidden = true;
+    if (lastTrigger) { lastTrigger.focus(); }
+  }
+
+  function jumpToFinding(id) {
+    var row = document.getElementById('row-' + id);
+    if (!row) { return; }
+    row.scrollIntoView({ block: 'center' });
+    row.classList.add('flash');
+    setTimeout(function () { row.classList.remove('flash'); }, 1600);
+  }
+
+  document.addEventListener('click', function (e) {
+    var entry = e.target.closest('[data-entry]');
+    if (entry) { openEntry(entry.getAttribute('data-entry'), entry); return; }
+    var finding = e.target.closest('[data-finding]');
+    if (finding) { jumpToFinding(finding.getAttribute('data-finding')); }
+  });
+
+  closeBtn.addEventListener('click', closeDrawer);
+  backdrop.addEventListener('click', closeDrawer);
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !drawer.hidden) { closeDrawer(); }
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll('[data-filter-group]'), function (group) {
+    var target = document.getElementById(group.getAttribute('data-filter-group'));
+    var note = document.getElementById(group.getAttribute('data-filter-group') + '-note');
+    group.addEventListener('click', function (e) {
+      var btn = e.target.closest('button[data-filter]');
+      if (!btn) { return; }
+      Array.prototype.forEach.call(group.querySelectorAll('button[data-filter]'), function (b) {
+        b.classList.toggle('active', b === btn);
+      });
+      var mode = btn.getAttribute('data-filter');
+      var rows = Array.prototype.slice.call(target.querySelectorAll('tbody tr'));
+      rows.forEach(function (tr) {
+        tr.hidden = (mode === 'issue' && tr.getAttribute('data-verdict') === 'COMPLETED');
+      });
+      if (note) {
+        note.innerHTML = '<span>显示 ' + rows.filter(function (tr) { return !tr.hidden; }).length
+          + ' / ' + rows.length + ' 行</span>';
+      }
+    });
+  });
+
+  var links = Array.prototype.slice.call(document.querySelectorAll('.secnav a'));
+  var sections = links.map(function (a) { return document.querySelector(a.getAttribute('href')); })
+                      .filter(Boolean);
+  function onScroll() {
+    var y = window.scrollY + 120;
+    var current = sections[0];
+    sections.forEach(function (s) { if (s.offsetTop <= y) { current = s; } });
+    links.forEach(function (a) {
+      a.classList.toggle('active', a.getAttribute('href') === '#' + current.id);
+    });
+  }
+  if (sections.length) {
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+  }
+
+  window.addEventListener('beforeprint', function () {
+    Array.prototype.forEach.call(document.querySelectorAll('details'), function (d) { d.open = true; });
+  });
+})();
+
+</script>
+</body>
+</html>

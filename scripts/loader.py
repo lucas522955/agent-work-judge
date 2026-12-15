@@ -14,11 +14,11 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 from dataclasses import dataclass, field
 from pathlib import Path
 
+import hashutil
 import ids as ids_module
 import schema_check
 
@@ -64,11 +64,8 @@ class Case:
 
 
 def _sha256(path: Path) -> str:
-    digest = hashlib.sha256()
-    with path.open("rb") as handle:
-        for chunk in iter(lambda: handle.read(65536), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
+    """统一哈希口径：对换行归一为 LF 后的字节计算（hashutil），与平台检出无关。"""
+    return hashutil.sha256_file(path)
 
 
 def _load_schema(name: str) -> dict:

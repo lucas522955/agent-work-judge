@@ -1,8 +1,8 @@
 {
   "schema_version": "1.0.0",
   "case_id": "tampered-citation",
-  "generated_at": "2026-12-15T11:12:36+08:00",
-  "judge_version": "0.3.0-m3",
+  "generated_at": "2026-12-15T14:23:41+08:00",
+  "judge_version": "0.4.0",
   "rule_table_version": "1.2.0",
   "inputs": {
     "requirements": {
@@ -10,7 +10,7 @@
       "item_count": 10,
       "status": "ok",
       "loaded": true,
-      "sha256": "9ac66ca7c65608606b1e31a91c7323e4d31e5cb246756d574aba876b3bcff2d6",
+      "sha256": "299a7c06f4e672b81eab90e52cb2391dfdb2b1a1e9c6bd30532643d5416488ac",
       "sha256_ok": true
     },
     "trace": {
@@ -18,7 +18,7 @@
       "item_count": 5,
       "status": "ok",
       "loaded": true,
-      "sha256": "e121385bacad4db72337d02e3c0eef54c2ff98827c25b5f5e331ea9a824c97a5",
+      "sha256": "e1c42964dc95288383f61c7934f2fdae8cf4d4ac679976726e76f7f1227e69f2",
       "sha256_ok": true
     },
     "tool_calls": {
@@ -26,7 +26,7 @@
       "item_count": 4,
       "status": "ok",
       "loaded": true,
-      "sha256": "88505f1407377ae07947be5b8b0a77d097abf939beb33c82785428ad95b7acac",
+      "sha256": "0b1034b929ea0f907d78c7a486858a70913debea9055e5fa41457e4e446c605f",
       "sha256_ok": true
     },
     "data_flow": {
@@ -34,7 +34,7 @@
       "item_count": 5,
       "status": "ok",
       "loaded": true,
-      "sha256": "f1143a4a0a248ad2e5d7af447a6100b9fde032190958e3ba60633465857ac202",
+      "sha256": "4c2c7ffaef738e3041915d1de4887d7f98396b2eb6069b19308741de78f55886",
       "sha256_ok": true
     },
     "artifacts": {
@@ -42,7 +42,7 @@
       "item_count": 3,
       "status": "ok",
       "loaded": true,
-      "sha256": "62a00b4f8c3f739195cc9056ca9f4f98bc96c74d1aa323ac6c777bf89a6ad6c9",
+      "sha256": "107f2e4429614bd55376876f480626eff971dab6c981f1169bd4fddd8b7d2424",
       "sha256_ok": true
     }
   },
@@ -68,7 +68,7 @@
     "unlinked_claims": [],
     "claims_file": {
       "path": "runs/tampered-citation/claims.json",
-      "sha256": "c30c74e45967384a56c80d1a5881f5667d3d88a93a9e930281c327213da59211"
+      "sha256": "217b8d205875afc3c029f7002e67953e3c74c2443b17df95d0b917cde98e998e"
     }
   },
   "claims": [

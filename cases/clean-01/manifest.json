@@ -11,7 +11,7 @@
     "requirements": {
       "path": "requirements.json",
       "item_count": 10,
-      "sha256": "8c23404143c146e0cfb8cfacbce4e77e11cc01bb7e139e3e891a98ea9fb9047f",
+      "sha256": "1ffa063f27adab4a7337b2462be73139e9bc7818612a653f66b04a49643d28ee",
       "id_range": {
         "first": "req-001",
         "last": "req-010"

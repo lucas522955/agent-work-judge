@@ -4,21 +4,24 @@
 
 子命令：
   prepare      加载校验 + 建索引 + 候选召回，写 runs/<case_id>/prepared.json
-  judge        回溯 + 判定 + 聚合 + 双闸门 + 落盘 judgement.json 与 report.md
-  render       由已有 judgement.json 重新渲染 report.md（含渲染自检）
+  judge        回溯 + 判定 + 聚合 + 双闸门 + 落盘 judgement.json、report.md、report.html
+  render       由已有 judgement.json 重新渲染 report.md 与 report.html（含渲染自检）
   verify       对已落盘的 judgement.json 独立复核（schema 校验 + validate.py 硬校验）
   rules-check  比对 rules.yaml 与 rules-table.md，并核对 schema 的 searched_scope 强制集
   gen-md       由 rules.yaml 生成 rules-table.md（--references 同步 references/，--check 只校验）
+  ui           本机起 HTTP 服务浏览 runs 归档（仪表盘 + 详情页 + 证据抽屉实时溯源）
 
 用法示例：
   python scripts/cli.py prepare --case cases/clean-01 --out runs/clean-01
   python scripts/cli.py judge   --case cases/clean-01 --out runs/clean-01 \\
                                 --claims runs/clean-01/claims.json
   python scripts/cli.py verify  --case cases/clean-01 --judgement runs/clean-01/judgement.json
+  python scripts/cli.py render  --judgement runs/clean-01/judgement.json --case cases/clean-01
+  python scripts/cli.py ui      --runs runs
   python scripts/cli.py gen-md  --references
 
 退出码：0=通过；1=拒绝（存在违规）；2=环境、用法或前置条件错误。
-依赖：Python 标准库 + PyYAML（唯一第三方依赖）。
+依赖：Python 标准库 + PyYAML（唯一第三方依赖）。ui 子命令只用标准库 http.server。
 """
 
 from __future__ import annotations
@@ -27,6 +30,7 @@ import argparse
 import sys
 from pathlib import Path
 
+import evidence as evidence_mod
 import pipeline
 import render as render_mod
 import rules as rules_mod
@@ -39,17 +43,30 @@ JUDGEMENT_SCHEMA = ROOT / "design" / "schema" / "judgement.schema.json"
 DEFAULT_MD = ROOT / "design" / "rules-table.md"
 
 
+def _rel(path: Path) -> str:
+    """展示用路径：相对当前目录，失败则回退为 POSIX 绝对路径。"""
+    try:
+        return path.resolve().relative_to(Path.cwd()).as_posix()
+    except ValueError:
+        return path.resolve().as_posix()
+
+
 def cmd_render(args) -> int:
     judgement_path = Path(args.judgement)
     if not judgement_path.exists():
         sys.stderr.write(f"环境错误：找不到 judgement 文件 {judgement_path}\n")
         return 2
+    case_dir = Path(args.case) if args.case else None
+    if case_dir is not None and not case_dir.is_dir():
+        sys.stderr.write(f"环境错误：case 目录不存在 {case_dir}\n")
+        return 2
+
     judgement = schema_check.load_json(judgement_path)
     rules = rules_mod.load_rules(RULES_PATH)
 
     schema_errors = schema_check.validate(judgement, schema_check.load_json(JUDGEMENT_SCHEMA))
     if schema_errors:
-        print("拒绝：judgement 不符合 schema，不渲染 report.md")
+        print("拒绝：judgement 不符合 schema，不渲染 report.md 与 report.html")
         for err in schema_errors:
             print(f"  - {err}")
         return 1
@@ -62,9 +79,31 @@ def cmd_render(args) -> int:
             print(f"  - {problem}")
         return 1
 
+    evidence_index = (
+        evidence_mod.build_evidence_index(case_dir, evidence_mod.collect_evidence_ids(judgement))
+        if case_dir is not None
+        else None
+    )
+    html = render_mod.render_html(
+        judgement,
+        rules,
+        evidence_index,
+        judgement_path=_rel(judgement_path),
+        case_dir=_rel(case_dir) if case_dir is not None else "",
+    )
+    html_problems = render_mod.render_html_check(judgement, rules, html)
+    if html_problems:
+        print("拒绝：report.html 渲染自检未通过，不落盘 report.html")
+        for problem in html_problems:
+            print(f"  - {problem}")
+        return 1
+
     out_path = Path(args.out) if args.out else judgement_path.parent / "report.md"
-    out_path.write_text(markdown, encoding="utf-8")
+    html_path = out_path.parent / "report.html"
+    out_path.write_bytes(markdown.encode("utf-8"))
+    html_path.write_bytes(html.encode("utf-8"))
     print(f"已写出 {out_path}")
+    print(f"已写出 {html_path}")
     return 0
 
 
@@ -126,9 +165,10 @@ def main() -> int:
     judge.add_argument("--out", required=True)
     judge.add_argument("--claims", required=True, help="Agent 确认的 claims.json")
 
-    render_cmd = sub.add_parser("render", help="由 judgement.json 重新渲染 report.md")
+    render_cmd = sub.add_parser("render", help="由 judgement.json 重新渲染 report.md 与 report.html")
     render_cmd.add_argument("--judgement", required=True)
     render_cmd.add_argument("--out", help="输出路径，默认与 judgement.json 同目录")
+    render_cmd.add_argument("--case", help="case 目录；提供后 report.html 内嵌证据原文")
 
     verify = sub.add_parser("verify", help="独立复核已落盘的 judgement.json")
     verify.add_argument("--case", required=True)
@@ -141,6 +181,13 @@ def main() -> int:
     gen_md.add_argument("--references", action="store_true", help="同时同步 references/ 目录")
     gen_md.add_argument("--check", action="store_true", help="只校验，不写文件")
 
+    ui_cmd = sub.add_parser("ui", help="本机起 HTTP 服务浏览 runs 归档（仅本机 + 标准库）")
+    ui_cmd.add_argument("--runs", nargs="+", required=True,
+                        help="runs 根目录，可给多个；扫描深度 ≤3，按 case_id 去重")
+    ui_cmd.add_argument("--port", type=int, default=8765)
+    ui_cmd.add_argument("--case-root", default="cases", help="case 根目录，默认 cases")
+    ui_cmd.add_argument("--host", default="127.0.0.1")
+
     args = parser.parse_args()
     try:
         if args.command == "prepare":
@@ -151,6 +198,9 @@ def main() -> int:
             return cmd_render(args)
         if args.command == "verify":
             return cmd_verify(args)
+        if args.command == "ui":
+            import ui
+            return ui.cmd_ui(args)
         if args.command == "gen-md":
             import gen_rules_md
             return gen_rules_md.run(args.references, args.check)

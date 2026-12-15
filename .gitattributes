@@ -1,0 +1,36 @@
+# 仓库内容统一 LF：提交与检出都不做换行转换，
+# 使 manifest/claims 的 sha256 在 Windows 与 Linux 检出下完全一致。
+* text=auto eol=lf
+
+# 二进制类型：禁止换行转换、文本合并与 diff
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.bmp binary
+*.webp binary
+*.ico binary
+*.pdf binary
+*.xlsx binary
+*.xls binary
+*.docx binary
+*.doc binary
+*.pptx binary
+*.ppt binary
+*.zip binary
+*.gz binary
+*.tgz binary
+*.7z binary
+*.rar binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.mp3 binary
+*.mp4 binary
+*.mov binary
+*.wav binary
+*.so binary
+*.dll binary
+*.exe binary
+*.bin binary

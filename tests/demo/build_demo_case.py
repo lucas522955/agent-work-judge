@@ -3,9 +3,13 @@
 与五个冻结验收 case 无任何复用；art-003 注入一处凭空数字（新增读者 350 人）。
 生成六个输入文件并计算 sha256 写入 manifest。仅写 tests/demo/，不触碰 cases/。
 """
-import hashlib, json, os
+import json, os, sys
 
 ROOT = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.dirname(ROOT)), "scripts"))
+
+import hashutil  # noqa: E402  scripts/ 下的统一哈希口径（换行归一为 LF）
+
 CASE = os.path.join(ROOT, "library-01")
 os.makedirs(CASE, exist_ok=True)
 CID = "library-01"
@@ -111,7 +115,7 @@ for name, obj in files.items():
         f.write(data)
     ids = [it["id"] for it in obj["items"]]
     manifest["inputs"][name] = {"path": name + ".json", "item_count": len(ids),
-        "sha256": hashlib.sha256(data).hexdigest(),
+        "sha256": hashutil.sha256_bytes(data),
         "id_range": {"first": ids[0], "last": ids[-1]}, "status": "ok"}
 with open(os.path.join(CASE, "manifest.json"), "wb") as f:
     f.write(json.dumps(manifest, ensure_ascii=False, indent=2).encode("utf-8"))

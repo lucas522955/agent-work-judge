@@ -14,11 +14,11 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import shutil
 import sys
 from pathlib import Path
 
+import hashutil
 import yaml
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -166,7 +166,8 @@ def render(data: dict) -> str:
 
 
 def _sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    """统一哈希口径：换行归一为 LF 后计算（hashutil），references 同源比对不受检出换行影响。"""
+    return hashutil.sha256_file(path)
 
 
 def sync_references(markdown: str, problems: list[str], write: bool) -> None:
@@ -174,7 +175,7 @@ def sync_references(markdown: str, problems: list[str], write: bool) -> None:
     target_md = REFERENCES_DIR / "rules-table.md"
     if write:
         REFERENCES_DIR.mkdir(parents=True, exist_ok=True)
-        target_md.write_text(markdown, encoding="utf-8")
+        target_md.write_bytes(markdown.encode("utf-8"))
         for name in SCHEMA_FILES:
             shutil.copyfile(SCHEMA_DIR / name, REFERENCES_DIR / name)
         return
@@ -209,7 +210,7 @@ def run(references: bool = False, check: bool = False) -> int:
         print("结果：" + ("一致" if not problems else "存在不一致"))
         return 1 if problems else 0
 
-    DESIGN_MD.write_text(markdown, encoding="utf-8")
+    DESIGN_MD.write_bytes(markdown.encode("utf-8"))
     print(f"已写出 {DESIGN_MD}")
     if references:
         problems = []

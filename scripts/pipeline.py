@@ -8,7 +8,7 @@
   judge    读 Agent 确认的 claims.json → 证据回溯（rules.judge_claim）
            → 语义 findings 硬约束（rules.build_semantic_findings）
            → 聚合（aggregate）→ schema 校验 + validate.py 硬校验 → 落盘 judgement.json
-           → 渲染 report.md（render，含渲染自检）
+           → 渲染 report.md 与 report.html（render，含渲染自检）
 
 入口见 cli.py；本文件只做编排，不含判定口径。
 """
@@ -16,7 +16,6 @@
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import sys
 from datetime import datetime, timedelta, timezone
@@ -24,6 +23,8 @@ from pathlib import Path
 
 import aggregate as aggregate_mod
 import claims as claims_mod
+import evidence as evidence_mod
+import hashutil
 import indexer as indexer_mod
 import loader as loader_mod
 import render as render_mod
@@ -35,7 +36,7 @@ import validate as validate_mod
 ROOT = Path(__file__).resolve().parent.parent
 RULES_PATH = ROOT / "scripts" / "rules.yaml"
 JUDGEMENT_SCHEMA = ROOT / "design" / "schema" / "judgement.schema.json"
-JUDGE_VERSION = "0.3.0-m3"
+JUDGE_VERSION = "0.4.0"
 CST = timezone(timedelta(hours=8))
 
 
@@ -48,14 +49,15 @@ def _now() -> str:
 
 
 def _write_json(path: Path, data) -> None:
+    """按字节写出：换行恒为 LF，归档字节跨平台稳定（v1.1 W1 核验单裁定 2）。"""
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8") as handle:
-        json.dump(data, handle, ensure_ascii=False, indent=2)
-        handle.write("\n")
+    text = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
+    path.write_bytes(text.encode("utf-8"))
 
 
 def _sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    """统一哈希口径：换行归一为 LF 后计算（hashutil），与 claims_file 声明一致。"""
+    return hashutil.sha256_file(path)
 
 
 def _claims_file_ref(path: Path) -> dict:
@@ -66,6 +68,15 @@ def _claims_file_ref(path: Path) -> dict:
         return {"path": rel.as_posix(), "sha256": _sha256(resolved)}
     except ValueError:
         return {"path": resolved.as_posix(), "sha256": _sha256(resolved)}
+
+
+def _display_path(path: Path) -> str:
+    """展示用路径（report.html 的 META）：相对项目根，失败则回退 POSIX 绝对路径。"""
+    resolved = path.resolve()
+    try:
+        return resolved.relative_to(ROOT).as_posix()
+    except ValueError:
+        return resolved.as_posix()
 
 
 # ---------------------------------------------------------------- prepare
@@ -356,7 +367,7 @@ def cmd_judge(args) -> int:
     path = out_dir / "judgement.json"
     _write_json(path, judgement)
 
-    # ---- 渲染 report.md（含渲染自检）
+    # ---- 渲染 report.md 与 report.html（含渲染自检，自检全过才落盘）
     markdown = render_mod.render(judgement, rules)
     render_problems = render_mod.render_check(judgement, rules, markdown)
     if render_problems:
@@ -364,11 +375,32 @@ def cmd_judge(args) -> int:
         for problem in render_problems:
             print(f"  - {problem}")
         return 1
+
+    evidence_index = evidence_mod.build_evidence_index(
+        case_dir, evidence_mod.collect_evidence_ids(judgement)
+    )
+    html = render_mod.render_html(
+        judgement,
+        rules,
+        evidence_index,
+        judgement_path=_display_path(path),
+        case_dir=_display_path(case_dir),
+    )
+    html_problems = render_mod.render_html_check(judgement, rules, html)
+    if html_problems:
+        print("拒跑：report.html 渲染自检未通过（不落盘 report.html）")
+        for problem in html_problems:
+            print(f"  - {problem}")
+        return 1
+
     report_path = out_dir / "report.md"
-    report_path.write_text(markdown, encoding="utf-8")
+    report_path.write_bytes(markdown.encode("utf-8"))
+    html_path = out_dir / "report.html"
+    html_path.write_bytes(html.encode("utf-8"))
 
     print(f"已写出 {path}")
     print(f"已写出 {report_path}")
+    print(f"已写出 {html_path}")
     print(f"claims {len(claims_list)} 条，findings {len(findings)} 条，"
           f"改进建议 {len(improvements)} 条，"
           f"总体 {overall['verdict']} / {overall['severity']}，"

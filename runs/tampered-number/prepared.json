@@ -1,13 +1,13 @@
 {
   "case_id": "tampered-number",
-  "generated_at": "2026-12-15T11:12:35+08:00",
+  "generated_at": "2026-12-15T14:23:40+08:00",
   "inputs": {
     "requirements": {
       "path": "requirements.json",
       "item_count": 10,
       "status": "ok",
       "loaded": true,
-      "sha256": "9378c4c4f815fdc51c26758b8d94026098e1963ae7b1ec520e71f861b6623113",
+      "sha256": "8dc99e46043d852831da474d4be2f2c0a6b767d86d65ff31d107bb27f7ee5503",
       "sha256_ok": true
     },
     "trace": {
@@ -15,7 +15,7 @@
       "item_count": 5,
       "status": "ok",
       "loaded": true,
-      "sha256": "e1b99c4d395c335cbba8274f525a36611d624b1105dfe4bb5b45b1477df42066",
+      "sha256": "2890ec7ee9587aeea01c4c632dc89bf2a5c484bd4b56ccec51bb242307b63bca",
       "sha256_ok": true
     },
     "tool_calls": {
@@ -23,7 +23,7 @@
       "item_count": 4,
       "status": "ok",
       "loaded": true,
-      "sha256": "a8eb525f631cb14ffb223f35c8263c721149e77297eab1a621b6b460ba580f94",
+      "sha256": "8c9ed786de8123a2e1636daab4929efa15e846aeffb916df5148dcd777569c6e",
       "sha256_ok": true
     },
     "data_flow": {
@@ -31,7 +31,7 @@
       "item_count": 5,
       "status": "ok",
       "loaded": true,
-      "sha256": "8325e6319e34f67d679ba350d9a68f1ce28feaf4c998bc05d4c75144bee0efa6",
+      "sha256": "88287acf716697f3a52be93490b9ff1be9f6f7a2e5a754db1d309e8ed91a4c62",
       "sha256_ok": true
     },
     "artifacts": {
@@ -39,7 +39,7 @@
       "item_count": 3,
       "status": "ok",
       "loaded": true,
-      "sha256": "81abf121aa164bcc745fb7d7ef8423342281e8c30676d7ec171291a8dce13ab4",
+      "sha256": "acf78ce34df55bb034ce423b9f9157af77ed349bd63050e6ec773d4189a01043",
       "sha256_ok": true
     }
   },

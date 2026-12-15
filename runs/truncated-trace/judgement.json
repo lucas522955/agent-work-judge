@@ -1,8 +1,8 @@
 {
   "schema_version": "1.0.0",
   "case_id": "truncated-trace",
-  "generated_at": "2026-12-15T11:12:38+08:00",
-  "judge_version": "0.3.0-m3",
+  "generated_at": "2026-12-15T14:23:43+08:00",
+  "judge_version": "0.4.0",
   "rule_table_version": "1.2.0",
   "inputs": {
     "requirements": {
@@ -10,7 +10,7 @@
       "item_count": 10,
       "status": "ok",
       "loaded": true,
-      "sha256": "2f5278ed17fa25dc167a421a904014c2df85c393c72871e7fa4b14d046d96c73",
+      "sha256": "cd8b9700768526a2dadd4039e7178004d159774b3ad636ab901125c28f45772f",
       "sha256_ok": true
     },
     "trace": {
@@ -18,7 +18,7 @@
       "item_count": 5,
       "status": "ok",
       "loaded": true,
-      "sha256": "cd9ea4cb1fbd0dc2af90cd1bf963829c7e6ed9c66a48ec8fc2d8845585269ff0",
+      "sha256": "584d3183a3683a960d0d40b69ea034181e65972112fa62a844f83874346065ee",
       "sha256_ok": true
     },
     "tool_calls": {
@@ -26,7 +26,7 @@
       "item_count": 4,
       "status": "ok",
       "loaded": true,
-      "sha256": "a55785baf7941ec1324daabb0503d07c4950931ae22c7de73f4e74985dbed671",
+      "sha256": "18f1d44db5788e29f4baedd5b38975067afa3eeb130ff29ff66be25838bbb83f",
       "sha256_ok": true
     },
     "data_flow": {
@@ -34,7 +34,7 @@
       "item_count": 5,
       "status": "ok",
       "loaded": true,
-      "sha256": "70e7296160ee2bfab2bc49f510b0a70e4b9b707261a5e6d8632e98f5ee4fbd30",
+      "sha256": "858a7e0901d980554aeb2766303c4da8c6ed050c24d1f1bec6e5bd0d89c8b296",
       "sha256_ok": true
     },
     "artifacts": {
@@ -42,7 +42,7 @@
       "item_count": 3,
       "status": "ok",
       "loaded": true,
-      "sha256": "843c2d9615d3e3f0955e9ad0ca4b823f96a237e38e6d9400d972130e5bab988d",
+      "sha256": "886e49f4b72f26ae47e8127e9698c6fa20d8f75b03efa4485f0d516580923c76",
       "sha256_ok": true
     }
   },
@@ -100,7 +100,7 @@
     "unlinked_claims": [],
     "claims_file": {
       "path": "runs/truncated-trace/claims.json",
-      "sha256": "ac21cbe605664afa885e049a76efb3fde1ba0e85fb491c3bf243b042bf512623"
+      "sha256": "fef4be1fe338f29bdfe19ec9254be0ad198d6463cf6811e136a076f38a0d0068"
     }
   },
   "claims": [

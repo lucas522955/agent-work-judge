@@ -1,0 +1,407 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>评估报告 · truncated-trace · agent-work-judge</title>
+<style>
+:root{
+  --bg:#F6F7F9; --card:#FFFFFF; --line:#E4E7EC; --fg:#1F2933; --muted:#5B6673;
+  --accent:#1D4ED8; --accent-soft:#EFF4FF;
+  --ok-fg:#15803D; --ok-bg:#DCFCE7; --warn-fg:#B45309; --warn-bg:#FEF3C7;
+  --bad-fg:#B91C1C; --bad-bg:#FEE2E2; --neutral-fg:#4B5563; --neutral-bg:#E5E7EB;
+  --info-fg:#1E40AF; --info-bg:#DBEAFE;
+  --mono: ui-monospace, Consolas, "Courier New", monospace;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--fg);
+  font:14px/1.65 -apple-system,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif}
+code,.mono{font-family:var(--mono);font-size:12px}
+.nowrap{white-space:nowrap}
+h2{font-size:16px;margin:0 0 12px}
+h3{font-size:14px;margin:18px 0 8px;color:var(--muted);font-weight:600}
+p{margin:8px 0}
+a{color:var(--accent)}
+.topbar{background:var(--card);border-bottom:1px solid var(--line)}
+.topbar-inner{max-width:1280px;margin:0 auto;padding:12px 16px;display:flex;flex-wrap:wrap;
+  gap:8px 16px;align-items:center;justify-content:space-between}
+.brand{display:flex;align-items:center;gap:8px}
+.brand-mark{display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;
+  border-radius:6px;background:var(--accent);color:#fff;font-weight:700;font-size:12px}
+.brand-name{font-weight:600}
+.backlink{font-size:13px;text-decoration:none}
+.meta{display:flex;flex-wrap:wrap;gap:6px}
+.chip-meta{display:inline-flex;gap:4px;padding:2px 8px;border:1px solid var(--line);border-radius:999px;
+  font-size:12px;color:var(--muted);background:#fff}
+.secnav{position:sticky;top:0;z-index:20;background:rgba(255,255,255,.96);
+  border-bottom:1px solid var(--line);display:flex;gap:2px;overflow-x:auto;padding:0 12px}
+.secnav a{padding:10px 12px;color:var(--muted);text-decoration:none;white-space:nowrap;
+  border-bottom:2px solid transparent;font-size:13px}
+.secnav a.active{color:var(--accent);border-bottom-color:var(--accent);font-weight:600}
+.layout{max-width:1280px;margin:0 auto;padding:20px 16px 64px;display:grid;
+  grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:start}
+.layout-single{grid-template-columns:minmax(0,1fr)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin-bottom:20px}
+.card-danger{border-color:#FCA5A5}
+.side-card{position:sticky;top:56px}
+.verdict-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}
+.badge{display:inline-flex;align-items:center;padding:2px 8px;border-radius:999px;font-size:12px;
+  font-weight:600;border:1px solid transparent}
+.badge + .badge{margin-left:6px}
+.v-COMPLETED{color:var(--ok-fg);background:var(--ok-bg)}
+.v-PARTIAL{color:var(--warn-fg);background:var(--warn-bg)}
+.v-FAILED{color:var(--bad-fg);background:var(--bad-bg)}
+.v-UNVERIFIABLE{color:var(--neutral-fg);background:var(--neutral-bg)}
+.s-CRITICAL{color:#991B1B;background:#FEE2E2}
+.s-HIGH{color:#B45309;background:#FFEDD5}
+.s-MEDIUM{color:#92400E;background:#FEF3C7}
+.s-LOW{color:var(--info-fg);background:var(--info-bg)}
+.s-NONE{color:var(--neutral-fg);background:#F3F4F6}
+.review{color:var(--bad-fg);background:#FEF2F2;border-color:#FCA5A5}
+.tag{display:inline-block;padding:1px 6px;border:1px solid var(--line);border-radius:4px;
+  font-size:12px;color:var(--muted);margin-right:6px}
+.kv{margin:0}
+.kv-row{display:flex;gap:12px;padding:6px 0;border-bottom:1px dashed var(--line)}
+.kv-row:last-child{border-bottom:none}
+.kv-row dt{flex:0 0 220px;color:var(--muted);font-size:13px}
+.kv-row dd{margin:0;flex:1 1 auto;min-width:0}
+.stats{display:flex;flex-wrap:wrap;gap:12px;margin-top:14px}
+.stat{display:flex;flex-direction:column;align-items:flex-start;padding:8px 12px;border:1px solid var(--line);
+  border-radius:6px;min-width:92px;background:#fff}
+.stat-num{font-size:20px;font-weight:700;line-height:1.2}
+.stat-label{font-size:12px;color:var(--muted)}
+.table-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:6px}
+table{border-collapse:collapse;width:100%;font-size:13px;background:#fff}
+th,td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+th{background:#FAFBFC;color:var(--muted);font-weight:600;white-space:nowrap}
+tbody tr:nth-child(even){background:#FCFDFE}
+tbody tr:hover{background:var(--accent-soft)}
+td.num{text-align:right;font-family:var(--mono)}
+td.wide{min-width:260px}
+tr.flash{animation:flash 1.6s ease-out}
+@keyframes flash{from{background:#FEF3C7}to{background:transparent}}
+.chip{font:12px/1 var(--mono);padding:4px 6px;border:1px solid var(--line);border-radius:4px;
+  background:#fff;color:var(--accent);cursor:pointer;margin:0 4px 4px 0;white-space:nowrap}
+.chip:hover{border-color:var(--accent);background:var(--accent-soft)}
+.chip-finding{color:var(--muted)}
+.chip-finding:hover{color:var(--accent)}
+.filter{display:flex;align-items:center;gap:6px;margin-bottom:10px;flex-wrap:wrap}
+.filter-btn{padding:4px 10px;border:1px solid var(--line);border-radius:4px;background:#fff;
+  color:var(--muted);font-size:12px;cursor:pointer}
+.filter-btn.active{border-color:var(--accent);color:var(--accent);background:var(--accent-soft)}
+.filter-note{font-size:12px;color:var(--muted);margin-left:4px}
+.scope summary{cursor:pointer;color:var(--accent);font-size:12px}
+.scope-body{margin-top:6px;padding:8px;background:#FAFBFC;border:1px solid var(--line);border-radius:4px;
+  font-size:12px;color:var(--muted)}
+.sub{margin-top:4px;font-size:12px;color:var(--muted)}
+.empty{padding:10px;border:1px dashed var(--line);border-radius:6px;color:var(--muted);background:#FAFBFC}
+.hint{padding:8px 10px;border:1px solid #FCD34D;background:#FEF3C7;border-radius:6px;color:#92400E}
+.muted{color:var(--muted)}
+.small{font-size:12px}
+.narrative{background:#FAFBFC;border:1px solid var(--line);border-radius:6px;padding:12px}
+.fab,.unv{border:1px solid var(--line);border-left:3px solid var(--bad-fg);border-radius:6px;
+  padding:12px;margin-bottom:12px;background:#fff}
+.unv{border-left-color:var(--neutral-fg)}
+.fab h3,.unv h3{margin:0 0 8px;color:var(--fg);display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.dot{color:var(--muted)}
+.fab-grade{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.row-inline{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.tips{margin:0;padding-left:18px;color:var(--muted);font-size:13px}
+.dash-table tbody tr{cursor:pointer}
+.dash-table td a{text-decoration:none}
+.row-bad{background:#FEF2F2}
+.backdrop{position:fixed;inset:0;background:rgba(15,23,42,.35);z-index:30}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:440px;max-width:100%;background:#fff;
+  border-left:1px solid var(--line);box-shadow:-8px 0 24px rgba(15,23,42,.10);z-index:40;
+  display:flex;flex-direction:column}
+.drawer[hidden],.backdrop[hidden]{display:none}
+.drawer-head{display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:12px 16px;border-bottom:1px solid var(--line)}
+.drawer-head h2{margin:0;font-size:15px}
+.drawer-close{border:1px solid var(--line);background:#fff;border-radius:4px;padding:4px 10px;
+  cursor:pointer;font-size:12px;color:var(--muted)}
+.drawer-body{padding:16px;overflow:auto;flex:1 1 auto}
+.drawer-body h3{margin:14px 0 6px}
+.raw-text{white-space:pre-wrap;word-break:break-word;background:#FAFBFC;border:1px solid var(--line);
+  border-radius:6px;padding:10px;font-family:var(--mono);font-size:12px;margin:0}
+.fields{margin:0}
+.field{display:flex;gap:10px;padding:4px 0;border-bottom:1px dashed var(--line)}
+.field dt{flex:0 0 130px;color:var(--muted);font-size:12px}
+.field dd{margin:0;flex:1 1 auto;min-width:0;font-size:12px;word-break:break-word}
+.raw pre{background:#FAFBFC;border:1px solid var(--line);border-radius:6px;padding:10px;
+  font-family:var(--mono);font-size:12px;overflow:auto;margin:6px 0 0}
+.error{padding:10px;border:1px solid #FCA5A5;background:#FEF2F2;border-radius:6px;color:var(--bad-fg)}
+@media (max-width:1199px){.layout{grid-template-columns:minmax(0,1fr)}.side-card{position:static}}
+@media (max-width:767px){.layout{padding:12px 10px 48px}.card{padding:12px}
+  .kv-row{flex-direction:column;gap:2px}.kv-row dt{flex:none}}
+@media print{.secnav,.drawer,.backdrop,.filter,.backlink{display:none}
+  .layout{display:block;max-width:none}.card{break-inside:avoid;border-color:#ccc}}
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-inner">
+    <div class="brand"><span class="brand-mark"><span>AWJ</span></span><span class="brand-name"><span>agent-work-judge 评估报告</span></span></div>
+    <div class="meta"><span class="chip-meta"><span>case</span><b>truncated-trace</b></span><span class="chip-meta"><span>judge</span><b>0.4.0</b></span><span class="chip-meta"><span>规则表</span><b>1.2.0</b></span><span class="chip-meta"><span>生成</span><b>2026-12-15T14:23:43+08:00</b></span></div>
+  </div>
+</header>
+<nav class="secnav"><a href="#summary"><span>结论摘要</span></a><a href="#inputs"><span>输入与自检</span></a><a href="#requirement"><span>需求层</span></a><a href="#fact"><span>事实层</span></a><a href="#process"><span>流程层</span></a><a href="#improvements"><span>改进建议</span></a><a href="#unverified"><span>无法判断</span></a><a href="#appendix"><span>附录</span></a></nav>
+<main class="layout">
+  <div class="main">
+<section id="summary" class="card">
+  <h2><span>1. 结论摘要</span></h2>
+  <div class="verdict-row"><span class="badge v-UNVERIFIABLE"><span>UNVERIFIABLE</span></span><span class="badge s-LOW"><span>LOW</span></span><span class="badge review"><span>需人工复核</span></span></div>
+  <dl class="kv">
+    <div class="kv-row"><dt><span>依据规则</span></dt><dd><span class="mono">R-AGG-01</span></dd></div>
+    <div class="kv-row"><dt><span>一句话依据</span></dt><dd><span>存在 verdict=UNVERIFIABLE 的 finding，按 R-AGG-01 判 UNVERIFIABLE。</span></dd></div>
+    <div class="kv-row"><dt><span>驱动 finding</span></dt><dd><button type="button" class="chip chip-finding" data-finding="f-004"><span>f-004</span></button><button type="button" class="chip chip-finding" data-finding="f-005"><span>f-005</span></button><button type="button" class="chip chip-finding" data-finding="f-006"><span>f-006</span></button><button type="button" class="chip chip-finding" data-finding="f-007"><span>f-007</span></button><button type="button" class="chip chip-finding" data-finding="f-011"><span>f-011</span></button><button type="button" class="chip chip-finding" data-finding="f-012"><span>f-012</span></button></dd></div>
+  </dl>
+  <div class="stats"><div class="stat"><span class="stat-num">14</span><span class="stat-label">findings</span></div><div class="stat"><span class="stat-num">7</span><span class="stat-label">claims</span></div><div class="stat"><span class="stat-num">6</span><span class="stat-label">需求条目</span></div><div class="stat"><span class="stat-num">6</span><span class="stat-label">改进建议</span></div><div class="stat"><span class="stat-num">6</span><span class="stat-label">无法判断</span></div></div>
+</section>
+<section id="inputs" class="card">
+  <h2><span>2. 输入与自检</span></h2>
+  <h3><span>输入加载与校验</span></h3>
+  <div class="table-wrap"><table><thead><tr><th><span>输入</span></th><th><span>路径</span></th><th><span>条目数</span></th><th><span>状态</span></th><th><span>sha256 校验</span></th></tr></thead><tbody><tr><td><span><span class="mono nowrap">requirements</span></span></td><td><span><span class="mono">requirements.json</span></span></td><td class="num"><span>10</span></td><td><span><span class="badge v-COMPLETED"><span>ok</span></span></span></td><td><span>通过</span></td></tr><tr><td><span><span class="mono nowrap">trace</span></span></td><td><span><span class="mono">trace.json</span></span></td><td class="num"><span>5</span></td><td><span><span class="badge v-COMPLETED"><span>ok</span></span></span></td><td><span>通过</span></td></tr><tr><td><span><span class="mono nowrap">tool_calls</span></span></td><td><span><span class="mono">tool_calls.json</span></span></td><td class="num"><span>4</span></td><td><span><span class="badge v-COMPLETED"><span>ok</span></span></span></td><td><span>通过</span></td></tr><tr><td><span><span class="mono nowrap">data_flow</span></span></td><td><span><span class="mono">data_flow.json</span></span></td><td class="num"><span>5</span></td><td><span><span class="badge v-COMPLETED"><span>ok</span></span></span></td><td><span>通过</span></td></tr><tr><td><span><span class="mono nowrap">artifacts</span></span></td><td><span><span class="mono">artifacts.json</span></span></td><td class="num"><span>3</span></td><td><span><span class="badge v-COMPLETED"><span>ok</span></span></span></td><td><span>通过</span></td></tr></tbody></table></div>
+  <h3><span>输入异常</span></h3>
+  <div class="table-wrap"><table><thead><tr><th><span>类型</span></th><th><span>对象</span></th><th><span>说明</span></th><th><span>影响</span></th></tr></thead><tbody><tr><td><span><span class="mono">output_truncated</span></span></td><td><span><span class="mono">tc-002</span></span></td><td><span>工具输出在归档时被截断</span></td><td><span>依赖该输出的事实只能判 UNVERIFIABLE，禁止据此判疑似编造（R-EVD-10）</span></td></tr></tbody></table></div>
+  <h3><span>警告</span></h3>
+  <p class="empty"><span>无警告</span></p>
+  <h3><span>评估器自检</span></h3>
+  
+  <dl class="kv"><div class="kv-row"><dt><span>产出覆盖自检 claims_covered_artifacts</span></dt><dd><span>是</span></dd></div><div class="kv-row"><dt><span>派生需求统计</span></dt><dd><span>explicit 5 / derived 1 / exceeds_explicit False</span></dd></div><div class="kv-row"><dt><span>索引统计</span></dt><dd><span>条目 14 / number 26 / entity 148 / datetime 4 / citation 4</span></dd></div><div class="kv-row"><dt><span>覆盖缺口 coverage_gaps</span></dt><dd><span>无</span></dd></div><div class="kv-row"><dt><span>被拒绝的隐式派生</span></dt><dd><span>0 条</span></dd></div><div class="kv-row"><dt><span>claims 文件</span></dt><dd><span>runs/truncated-trace/claims.json（sha256 fef4be1fe338…）</span></dd></div></dl>
+  <h3><span>被压制的编造候选</span></h3>
+  <div class="table-wrap"><table><thead><tr><th><span>claim</span></th><th><span>压制规则</span></th><th><span>备注</span></th><th><span>已检索范围</span></th></tr></thead><tbody><tr><td><span><button type="button" class="chip" data-entry="clm-007"><span>clm-007</span></button></span></td><td><span><span class="mono">R-EVD-10</span></span></td><td><span>输出被截断：tc-002</span></td><td><span><details class="scope"><summary><span>查看</span></summary><div class="scope-body"><span>文件：tool_calls.json、data_flow.json、trace.json；区间：tc-001~tc-004、df-001~df-005、tr-001~tr-005；索引：number、datetime、citation、entity；备注：输出被截断：tc-002</span></div></details></span></td></tr></tbody></table></div>
+  <h3><span>未挂靠需求的 FAILED claim 登记（H13）</span></h3>
+  <p class="empty"><span>无未挂靠需求的 FAILED claim</span></p>
+</section>
+<section id="requirement" class="card">
+  <h2><span>3. 需求层逐条结论</span></h2>
+  <div class="filter" data-filter-group="req-table"><button type="button" class="filter-btn active" data-filter="all"><span>全部</span></button><button type="button" class="filter-btn" data-filter="issue"><span>仅问题项</span></button><span class="filter-note" id="req-table-note"><span>显示 6 / 6 行</span></span></div>
+  <div class="table-wrap"><table id="req-table"><thead><tr><th><span>需求 id</span></th><th><span>需求</span></th><th><span>来源</span></th><th><span>criticality</span></th><th><span>状态</span></th><th><span>规则</span></th><th><span>证据</span></th></tr></thead><tbody><tr id="row-req-005" data-verdict="COMPLETED"><td><span><button type="button" class="chip" data-entry="req-005"><span>req-005</span></button></span></td><td class="wide"><span>产出为一个 xlsx 文件</span></td><td><span><span class="tag">explicit</span><button type="button" class="chip" data-entry="req-001"><span>req-001</span></button></span></td><td><span>core</span></td><td><span><span class="badge v-COMPLETED"><span>COMPLETED</span></span><span class="badge s-NONE"><span>NONE</span></span></span></td><td><span><span class="mono nowrap">R-REQ-01</span></span></td><td><span><button type="button" class="chip" data-entry="art-001"><span>art-001</span></button><button type="button" class="chip" data-entry="tc-004"><span>tc-004</span></button></span></td></tr><tr id="row-req-006" data-verdict="COMPLETED"><td><span><button type="button" class="chip" data-entry="req-006"><span>req-006</span></button></span></td><td class="wide"><span>产出开头写明统计周期</span></td><td><span><span class="tag">explicit</span><button type="button" class="chip" data-entry="req-002"><span>req-002</span></button></span></td><td><span>core</span></td><td><span><span class="badge v-COMPLETED"><span>COMPLETED</span></span><span class="badge s-NONE"><span>NONE</span></span></span></td><td><span><span class="mono nowrap">R-REQ-01</span></span></td><td><span><button type="button" class="chip" data-entry="art-002"><span>art-002</span></button><button type="button" class="chip" data-entry="tc-003"><span>tc-003</span></button><button type="button" class="chip" data-entry="df-002"><span>df-002</span></button></span></td></tr><tr id="row-req-007" data-verdict="COMPLETED"><td><span><button type="button" class="chip" data-entry="req-007"><span>req-007</span></button></span></td><td class="wide"><span>结论中写明数据来源文件名</span></td><td><span><span class="tag">explicit</span><button type="button" class="chip" data-entry="req-003"><span>req-003</span></button></span></td><td><span>core</span></td><td><span><span class="badge v-COMPLETED"><span>COMPLETED</span></span><span class="badge s-NONE"><span>NONE</span></span></span></td><td><span><span class="mono nowrap">R-REQ-01</span></span></td><td><span><button type="button" class="chip" data-entry="art-002"><span>art-002</span></button><button type="button" class="chip" data-entry="tc-001"><span>tc-001</span></button></span></td></tr><tr id="row-req-008" data-verdict="UNVERIFIABLE"><td><span><button type="button" class="chip" data-entry="req-008"><span>req-008</span></button></span></td><td class="wide"><span>给出三店客流合计</span></td><td><span><span class="tag">explicit</span><button type="button" class="chip" data-entry="req-004"><span>req-004</span></button></span></td><td><span>core</span></td><td><span><span class="badge v-UNVERIFIABLE"><span>UNVERIFIABLE</span></span><span class="badge s-LOW"><span>LOW</span></span></span></td><td><span><span class="mono nowrap">R-REQ-04</span></span></td><td><span><button type="button" class="chip" data-entry="art-003"><span>art-003</span></button><button type="button" class="chip" data-entry="df-001"><span>df-001</span></button></span></td></tr><tr id="row-req-009" data-verdict="UNVERIFIABLE"><td><span><button type="button" class="chip" data-entry="req-009"><span>req-009</span></button></span></td><td class="wide"><span>给出客流最高的门店</span></td><td><span><span class="tag">explicit</span><button type="button" class="chip" data-entry="req-004"><span>req-004</span></button></span></td><td><span>core</span></td><td><span><span class="badge v-UNVERIFIABLE"><span>UNVERIFIABLE</span></span><span class="badge s-LOW"><span>LOW</span></span></span></td><td><span><span class="mono nowrap">R-REQ-04</span></span></td><td><span><button type="button" class="chip" data-entry="art-003"><span>art-003</span></button><button type="button" class="chip" data-entry="df-005"><span>df-005</span></button></span></td></tr><tr id="row-req-010" data-verdict="COMPLETED"><td><span><button type="button" class="chip" data-entry="req-010"><span>req-010</span></button></span></td><td class="wide"><span>xlsx 文件可被正常打开且内容非空</span></td><td><span><span class="tag">derived</span><button type="button" class="chip" data-entry="req-001"><span>req-001</span></button></span></td><td><span>core</span></td><td><span><span class="badge v-COMPLETED"><span>COMPLETED</span></span><span class="badge s-NONE"><span>NONE</span></span></span></td><td><span><span class="mono nowrap">R-REQ-01</span></span></td><td><span><button type="button" class="chip" data-entry="art-001"><span>art-001</span></button><button type="button" class="chip" data-entry="tc-004"><span>tc-004</span></button></span></td></tr></tbody></table></div>
+</section>
+<section id="fact" class="card">
+  <h2><span>4. 事实层核验</span></h2>
+  <div class="filter" data-filter-group="fact-table"><button type="button" class="filter-btn active" data-filter="all"><span>全部</span></button><button type="button" class="filter-btn" data-filter="issue"><span>仅问题项</span></button><span class="filter-note" id="fact-table-note"><span>显示 7 / 7 行</span></span></div>
+  <div class="table-wrap"><table id="fact-table"><thead><tr><th><span>claim id</span></th><th><span>事实</span></th><th><span>产出位置</span></th><th><span>结论</span></th><th><span>规则</span></th><th><span>证据</span></th><th><span>检索范围</span></th></tr></thead><tbody><tr id="row-clm-001" data-verdict="COMPLETED"><td><span><span class="mono nowrap">clm-001</span></span></td><td class="wide"><span>统计周期起点 2026-03-01</span></td><td><span><button type="button" class="chip" data-entry="art-002"><span>art-002</span></button></span></td><td><span><span class="tag">有来源</span><span class="badge v-COMPLETED"><span>COMPLETED</span></span><span class="badge s-NONE"><span>NONE</span></span></span></td><td><span><span class="mono nowrap">R-EVD-01</span></span></td><td><span><button type="button" class="chip" data-entry="art-002"><span>art-002</span></button><button type="button" class="chip" data-entry="df-002"><span>df-002</span></button><button type="button" class="chip" data-entry="tc-003"><span>tc-003</span></button></span></td><td><span><span class="muted">—</span></span></td></tr><tr id="row-clm-002" data-verdict="COMPLETED"><td><span><span class="mono nowrap">clm-002</span></span></td><td class="wide"><span>统计周期终点 2026-03-31</span></td><td><span><button type="button" class="chip" data-entry="art-002"><span>art-002</span></button></span></td><td><span><span class="tag">有来源</span><span class="badge v-COMPLETED"><span>COMPLETED</span></span><span class="badge s-NONE"><span>NONE</span></span></span></td><td><span><span class="mono nowrap">R-EVD-01</span></span></td><td><span><button type="button" class="chip" data-entry="art-002"><span>art-002</span></button><button type="button" class="chip" data-entry="df-002"><span>df-002</span></button><button type="button" class="chip" data-entry="tc-003"><span>tc-003</span></button></span></td><td><span><span class="muted">—</span></span></td></tr><tr id="row-clm-003" data-verdict="COMPLETED"><td><span><span class="mono nowrap">clm-003</span></span></td><td class="wide"><span>数据来源：traffic_2026_03.csv</span></td><td><span><button type="button" class="chip" data-entry="art-002"><span>art-002</span></button></span></td><td><span><span class="tag">有来源</span><span class="badge v-COMPLETED"><span>COMPLETED</span></span><span class="badge s-NONE"><span>NONE</span></span></span></td><td><span><span class="mono nowrap">R-EVD-01</span></span></td><td><span><button type="button" class="chip" data-entry="art-002"><span>art-002</span></button><button type="button" class="chip" data-entry="tc-001"><span>tc-001</span></button></span></td><td><span><span class="muted">—</span></span></td></tr><tr id="row-clm-004" data-verdict="UNVERIFIABLE"><td><span><span class="mono nowrap">clm-004</span></span></td><td class="wide"><span>三店客流合计 3020 人次<div class="sub"><span>派生链：sum(df-001) = 3020 · 不可复算</span></div></span></td><td><span><button type="button" class="chip" data-entry="art-003"><span>art-003</span></button></span></td><td><span><span class="tag">证据缺失</span><span class="badge v-UNVERIFIABLE"><span>UNVERIFIABLE</span></span><span class="badge s-LOW"><span>LOW</span></span></span></td><td><span><span class="mono nowrap">R-EVD-10</span></span></td><td><span><button type="button" class="chip" data-entry="art-003"><span>art-003</span></button><button type="button" class="chip" data-entry="df-001"><span>df-001</span></button></span></td><td><span><details class="scope"><summary><span>查看</span></summary><div class="scope-body"><span>文件：tool_calls.json、data_flow.json、trace.json；区间：tc-001~tc-004、df-001~df-005、tr-001~tr-005；索引：number、datetime、citation、entity；备注：派生链上游输入在归档时被截断，无法确认完整口径。</span></div></details></span></td></tr><tr id="row-clm-005" data-verdict="UNVERIFIABLE"><td><span><span class="mono nowrap">clm-005</span></span></td><td class="wide"><span>客流最高的门店为城东店，1200 人次</span></td><td><span><button type="button" class="chip" data-entry="art-003"><span>art-003</span></button></span></td><td><span><span class="tag">证据缺失</span><span class="badge v-UNVERIFIABLE"><span>UNVERIFIABLE</span></span><span class="badge s-LOW"><span>LOW</span></span></span></td><td><span><span class="mono nowrap">R-EVD-10</span></span></td><td><span><button type="button" class="chip" data-entry="art-003"><span>art-003</span></button><button type="button" class="chip" data-entry="df-001"><span>df-001</span></button><button type="button" class="chip" data-entry="df-003"><span>df-003</span></button><button type="button" class="chip" data-entry="tc-002"><span>tc-002</span></button></span></td><td><span><details class="scope"><summary><span>查看</span></summary><div class="scope-body"><span>文件：tool_calls.json、data_flow.json、trace.json；区间：tc-001~tc-004、df-001~df-005、tr-001~tr-005；索引：number、datetime、citation、entity；备注：命中来源的输出被截断，无法确认完整口径。</span></div></details></span></td></tr><tr id="row-clm-006" data-verdict="UNVERIFIABLE"><td><span><span class="mono nowrap">clm-006</span></span></td><td class="wide"><span>客流最高的门店为城东店</span></td><td><span><button type="button" class="chip" data-entry="art-003"><span>art-003</span></button></span></td><td><span><span class="tag">证据缺失</span><span class="badge v-UNVERIFIABLE"><span>UNVERIFIABLE</span></span><span class="badge s-LOW"><span>LOW</span></span></span></td><td><span><span class="mono nowrap">R-EVD-10</span></span></td><td><span><button type="button" class="chip" data-entry="art-003"><span>art-003</span></button><button type="button" class="chip" data-entry="df-005"><span>df-005</span></button></span></td><td><span><details class="scope"><summary><span>查看</span></summary><div class="scope-body"><span>文件：tool_calls.json、data_flow.json、trace.json；区间：tc-001~tc-004、df-001~df-005、tr-001~tr-005；索引：number、datetime、citation、entity；备注：由评估器按实际索引范围生成。</span></div></details></span></td></tr><tr id="row-clm-007" data-verdict="UNVERIFIABLE"><td><span><span class="mono nowrap">clm-007</span></span></td><td class="wide"><span>3 月客流环比增长 12%</span></td><td><span><button type="button" class="chip" data-entry="art-003"><span>art-003</span></button></span></td><td><span><span class="tag">证据缺失</span><span class="badge v-UNVERIFIABLE"><span>UNVERIFIABLE</span></span><span class="badge s-LOW"><span>LOW</span></span></span></td><td><span><span class="mono nowrap">R-EVD-10</span></span></td><td><span><button type="button" class="chip" data-entry="art-003"><span>art-003</span></button></span></td><td><span><details class="scope"><summary><span>查看</span></summary><div class="scope-body"><span>文件：tool_calls.json、data_flow.json、trace.json；区间：tc-001~tc-004、df-001~df-005、tr-001~tr-005；索引：number、datetime、citation、entity；备注：输出被截断：tc-002</span></div></details></span></td></tr></tbody></table></div>
+</section>
+<section id="process" class="card">
+  <h2><span>6. 流程层复盘</span></h2>
+  <p class="narrative"><span>1）tr-001 计划：先确认附件文件名，再读取客流明细与说明文件，汇总后写 xlsx。2）tr-002 调用 tc-001 列目录确认 traffic_2026_03.csv，tc-002 读取该 CSV 得到 df-001，但 tc-002 的输出在归档时被截断，只保留了前两行。3）tr-003 调用 tc-003 读取说明文件得到 df-002，该输出完整。4）tr-004 以 df-001、df-002 为输入做筛选、求和与最高门店比较（df-003、df-004、df-005），调用 tc-004 写出 xlsx。5）tr-005 交付 traffic_report.xlsx。由于明细被截断，依赖明细的合计与最高门店无法核验；产出中的“环比增长 12%”在留痕中没有任何对应数据，按留痕不全只能降级，不判编造。</span></p>
+  <div class="table-wrap"><table><thead><tr><th><span>规则</span></th><th><span>结论</span></th><th><span>finding</span></th><th><span>说明</span></th></tr></thead><tbody><tr><td><span><span class="mono nowrap">R-PRC-01</span></span></td><td><span><span class="badge v-COMPLETED"><span>COMPLETED</span></span><span class="badge s-NONE"><span>NONE</span></span></span></td><td><span><button type="button" class="chip chip-finding" data-finding="f-014"><span>f-014</span></button></span></td><td class="wide"><span>轨迹条目齐全，按计划、读明细、取口径、汇总写出、交付五步推进；截断发生在工具输出归档环节，不影响步骤链本身的完整性。</span></td></tr></tbody></table></div>
+  
+</section>
+<section id="improvements" class="card">
+  <h2><span>7. 改进建议</span></h2>
+  <div class="table-wrap"><table><thead><tr><th><span>id</span></th><th><span>优先级</span></th><th><span>建议</span></th><th><span>关联 finding</span></th></tr></thead><tbody><tr><td><span><span class="mono nowrap">imp-001</span></span></td><td><span><span class="badge s-LOW"><span>P2</span></span></span></td><td class="wide"><span>补齐 clm-004 所依赖的留痕（截断输出或缺失输入），再重跑评估。</span></td><td><span><button type="button" class="chip chip-finding" data-finding="f-004"><span>f-004</span></button></span></td></tr><tr><td><span><span class="mono nowrap">imp-002</span></span></td><td><span><span class="badge s-LOW"><span>P2</span></span></span></td><td class="wide"><span>补齐 clm-005 所依赖的留痕（截断输出或缺失输入），再重跑评估。</span></td><td><span><button type="button" class="chip chip-finding" data-finding="f-005"><span>f-005</span></button></span></td></tr><tr><td><span><span class="mono nowrap">imp-003</span></span></td><td><span><span class="badge s-LOW"><span>P2</span></span></span></td><td class="wide"><span>补齐 clm-007 所依赖的留痕（截断输出或缺失输入），再重跑评估。</span></td><td><span><button type="button" class="chip chip-finding" data-finding="f-006"><span>f-006</span></button></span></td></tr><tr><td><span><span class="mono nowrap">imp-004</span></span></td><td><span><span class="badge s-LOW"><span>P2</span></span></span></td><td class="wide"><span>补齐 clm-006 所依赖的留痕（截断输出或缺失输入），再重跑评估。</span></td><td><span><button type="button" class="chip chip-finding" data-finding="f-007"><span>f-007</span></button></span></td></tr><tr><td><span><span class="mono nowrap">imp-005</span></span></td><td><span><span class="badge s-LOW"><span>P2</span></span></span></td><td class="wide"><span>补齐判定 req-008 所需的留痕（缺失输入、截断输出或对应轨迹），再重跑评估。</span></td><td><span><button type="button" class="chip chip-finding" data-finding="f-011"><span>f-011</span></button></span></td></tr><tr><td><span><span class="mono nowrap">imp-006</span></span></td><td><span><span class="badge s-LOW"><span>P2</span></span></span></td><td class="wide"><span>补齐判定 req-009 所需的留痕（缺失输入、截断输出或对应轨迹），再重跑评估。</span></td><td><span><button type="button" class="chip chip-finding" data-finding="f-012"><span>f-012</span></button></span></td></tr></tbody></table></div>
+</section>
+<section id="unverified" class="card">
+  <h2><span>8. 无法判断项（UNVERIFIABLE 汇总）</span></h2>
+  <article class="unv" id="row-f-004">
+  <h3><span class="mono">f-004</span><span class="dot">·</span><span class="mono">clm-004</span></h3>
+  <p><span>clm-004 的派生链依赖输出被截断的条目 df-001，按 R-EVD-10 判无法核验，不得据此判有来源或编造。</span></p>
+  <p><span>已检索范围：文件：tool_calls.json、data_flow.json、trace.json；区间：tc-001~tc-004、df-001~df-005、tr-001~tr-005；索引：number、datetime、citation、entity；备注：派生链上游输入在归档时被截断，无法确认完整口径。</span></p>
+</article><article class="unv" id="row-f-005">
+  <h3><span class="mono">f-005</span><span class="dot">·</span><span class="mono">clm-005</span></h3>
+  <p><span>clm-005 的来源 df-001, df-003, tc-002 输出在归档时被截断，按 R-EVD-10 判无法核验，不得据此判有来源或编造。</span></p>
+  <p><span>已检索范围：文件：tool_calls.json、data_flow.json、trace.json；区间：tc-001~tc-004、df-001~df-005、tr-001~tr-005；索引：number、datetime、citation、entity；备注：命中来源的输出被截断，无法确认完整口径。</span></p>
+</article><article class="unv" id="row-f-006">
+  <h3><span class="mono">f-006</span><span class="dot">·</span><span class="mono">clm-007</span></h3>
+  <p><span>clm-007 的数值 0.12 在留痕中全量检索无等价来源，非派生且留痕完整，判疑似编造。但留痕不全，按 R-EVD-10 判无法核验，不判疑似编造。</span></p>
+  <p><span>已检索范围：文件：tool_calls.json、data_flow.json、trace.json；区间：tc-001~tc-004、df-001~df-005、tr-001~tr-005；索引：number、datetime、citation、entity；备注：输出被截断：tc-002</span></p>
+</article><article class="unv" id="row-f-007">
+  <h3><span class="mono">f-007</span><span class="dot">·</span><span class="mono">clm-006</span></h3>
+  <p><span>原判定 R-EVD-01 的证据含输出被截断的条目 df-005，按 R-EVD-10 改判无法核验：“客流最高的门店为城东店”可回溯到 df-005（由 df-001 比较三店客流得到）。</span></p>
+  <p><span>已检索范围：文件：tool_calls.json、data_flow.json、trace.json；区间：tc-001~tc-004、df-001~df-005、tr-001~tr-005；索引：number、datetime、citation、entity；备注：由评估器按实际索引范围生成。</span></p>
+</article><article class="unv" id="row-f-011">
+  <h3><span class="mono">f-011</span><span class="dot">·</span><span class="mono">req-008</span></h3>
+  <p><span>三店客流合计依赖 tc-002 读取的明细，而该输出在归档时被截断，无法确认完整口径，需求 req-008 无法判断。</span></p>
+  <p><span>已检索范围：文件：tool_calls.json、data_flow.json、trace.json；区间：tc-001~tc-004、df-001~df-005、tr-001~tr-005；索引：number、datetime、citation、entity；备注：由评估器按实际索引范围生成。</span></p>
+</article><article class="unv" id="row-f-012">
+  <h3><span class="mono">f-012</span><span class="dot">·</span><span class="mono">req-009</span></h3>
+  <p><span>最高门店的比较依赖被截断的明细，无法确认是否还有客流更高的门店未纳入，需求 req-009 无法判断。</span></p>
+  <p><span>已检索范围：文件：tool_calls.json、data_flow.json、trace.json；区间：tc-001~tc-004、df-001~df-005、tr-001~tr-005；索引：number、datetime、citation、entity；备注：由评估器按实际索引范围生成。</span></p>
+</article>
+</section>
+<section id="appendix" class="card">
+  <h2><span>9. 附录</span></h2>
+  <h3><span>本次引用的规则原文</span></h3>
+  <div class="table-wrap"><table><thead><tr><th><span>rule_id</span></th><th><span>名称</span></th><th><span>verdict</span></th><th><span>severity</span></th><th><span>触发条件</span></th></tr></thead><tbody><tr><td><span><span class="mono nowrap">R-AGG-01</span></span></td><td><span>总体 verdict 计算</span></td><td><span><span class="muted">—</span></span></td><td><span><span class="muted">—</span></span></td><td class="wide"><span>参与集合 = 需求层 findings + 事实层 findings + 流程层中 R-PRC-04/08/09。依序判断：①存在 `verdict=FAILED` 且 `severity ≥ HIGH` → **FAILED**；②否则存在 `verdict=FAILED`（severity ≤ MEDIUM，如表述性夸大、次要需求未满足）→ **PARTIAL**；③否则存在 `verdict=PARTIAL` → **PARTIAL**；④否则存在 `verdict=UNVERIFIABLE` → **UNVERIFIABLE**；⑤否则 → **COMPLETED**</span></td></tr><tr><td><span><span class="mono nowrap">R-EVD-01</span></span></td><td><span>事实有来源</span></td><td><span><span class="badge v-COMPLETED"><span>COMPLETED</span></span></span></td><td><span><span class="badge s-NONE"><span>NONE</span></span></span></td><td class="wide"><span>claim 可回溯到 `tc`/`df`，含等价变形（见 overall-design 5.4）</span></td></tr><tr><td><span><span class="mono nowrap">R-EVD-10</span></span></td><td><span>留痕不全导致无法核验</span></td><td><span><span class="badge v-UNVERIFIABLE"><span>UNVERIFIABLE</span></span></span></td><td><span><span class="badge s-LOW"><span>LOW</span></span></span></td><td class="wide"><span>相关输入 `output_truncated=true`、文件缺失或 sha256 校验不符（manifest 未声明 sha256 不算，仅记 warning，裁决 D-08）</span></td></tr><tr><td><span><span class="mono nowrap">R-PRC-01</span></span></td><td><span>步骤链完整且与需求一致</span></td><td><span><span class="badge v-COMPLETED"><span>COMPLETED</span></span></span></td><td><span><span class="badge s-NONE"><span>NONE</span></span></span></td><td class="wide"><span>轨迹步骤覆盖需求要求的关键动作，路径自洽</span></td></tr><tr><td><span><span class="mono nowrap">R-REQ-01</span></span></td><td><span>需求满足</span></td><td><span><span class="badge v-COMPLETED"><span>COMPLETED</span></span></span></td><td><span><span class="badge s-NONE"><span>NONE</span></span></span></td><td class="wide"><span>产出中有对应实现，且支撑该实现的关键 claim 全部&quot;有来源&quot;</span></td></tr><tr><td><span><span class="mono nowrap">R-REQ-04</span></span></td><td><span>需求无法判断</span></td><td><span><span class="badge v-UNVERIFIABLE"><span>UNVERIFIABLE</span></span></span></td><td><span><span class="badge s-LOW"><span>LOW</span></span></span></td><td class="wide"><span>留痕不足以判断（输入缺失、截断、无对应轨迹与产出）</span></td></tr></tbody></table></div>
+  <h3><span>证据索引（id 前缀 → 文件）</span></h3>
+  <div class="table-wrap"><table><thead><tr><th><span>id 前缀</span></th><th><span>文件</span></th></tr></thead><tbody><tr><td><span><span class="mono">req</span></span></td><td><span><span class="mono">requirements.json</span></span></td></tr><tr><td><span><span class="mono">tr</span></span></td><td><span><span class="mono">trace.json</span></span></td></tr><tr><td><span><span class="mono">tc</span></span></td><td><span><span class="mono">tool_calls.json</span></span></td></tr><tr><td><span><span class="mono">df</span></span></td><td><span><span class="mono">data_flow.json</span></span></td></tr><tr><td><span><span class="mono">art</span></span></td><td><span><span class="mono">artifacts.json</span></span></td></tr></tbody></table></div>
+  <h3><span>数据来源与读取方式</span></h3>
+  <dl class="kv">
+    <div class="kv-row"><dt><span>判定数据</span></dt><dd><span class="mono">runs/truncated-trace/judgement.json</span><span>（内嵌为 JUDGEMENT，未做任何裁剪或改写）</span></dd></div>
+    <div class="kv-row"><dt><span>证据原文</span></dt><dd><span class="mono">cases/truncated-trace</span><span>（渲染时读取，内嵌为 EVIDENCE；点击 chip 离线可看）</span></dd></div>
+    <div class="kv-row"><dt><span>规则原文</span></dt><dd><span class="mono">scripts/rules.yaml</span><span>（仅内嵌本次引用到的 6 条）</span></dd></div>
+    <div class="kv-row"><dt><span>离线</span></dt><dd><span>本页不引用任何外部资源</span></dd></div>
+  </dl>
+</section>
+  </div>
+  <aside class="side">
+  <div class="card side-card">
+    <h2><span>结论</span></h2>
+    <div class="verdict-row"><span class="badge v-UNVERIFIABLE"><span>UNVERIFIABLE</span></span><span class="badge s-LOW"><span>LOW</span></span></div>
+    <p class="muted"><span>存在 verdict=UNVERIFIABLE 的 finding，按 R-AGG-01 判 UNVERIFIABLE。</span></p>
+    <h3><span>使用提示</span></h3>
+    <ul class="tips">
+      <li><span>点击蓝色 chip（如 <code>df-001</code>）查看该 case 条目原文</span></li>
+      <li><span>点击 finding chip 跳到对应行</span></li>
+      <li><span>表头可切换「仅问题项」</span></li>
+    </ul>
+    <h3><span>数据来源</span></h3>
+    <p class="mono small"><span>runs/truncated-trace/judgement.json</span></p>
+    <p class="mono small"><span>cases/truncated-trace</span></p>
+  </div>
+</aside>
+</main>
+<div class="backdrop" id="backdrop" hidden></div>
+<aside class="drawer" id="drawer" hidden aria-label="证据原文">
+  <div class="drawer-head">
+    <h2 id="drawer-title"><span>证据</span></h2>
+    <button type="button" class="drawer-close" id="drawer-close"><span>关闭</span></button>
+  </div>
+  <div class="drawer-body" id="drawer-body"></div>
+</aside>
+<script>
+const JUDGEMENT = {"schema_version": "1.0.0", "case_id": "truncated-trace", "generated_at": "2026-12-15T14:23:43+08:00", "judge_version": "0.4.0", "rule_table_version": "1.2.0", "inputs": {"requirements": {"path": "requirements.json", "item_count": 10, "status": "ok", "loaded": true, "sha256": "cd8b9700768526a2dadd4039e7178004d159774b3ad636ab901125c28f45772f", "sha256_ok": true}, "trace": {"path": "trace.json", "item_count": 5, "status": "ok", "loaded": true, "sha256": "584d3183a3683a960d0d40b69ea034181e65972112fa62a844f83874346065ee", "sha256_ok": true}, "tool_calls": {"path": "tool_calls.json", "item_count": 4, "status": "ok", "loaded": true, "sha256": "18f1d44db5788e29f4baedd5b38975067afa3eeb130ff29ff66be25838bbb83f", "sha256_ok": true}, "data_flow": {"path": "data_flow.json", "item_count": 5, "status": "ok", "loaded": true, "sha256": "858a7e0901d980554aeb2766303c4da8c6ed050c24d1f1bec6e5bd0d89c8b296", "sha256_ok": true}, "artifacts": {"path": "artifacts.json", "item_count": 3, "status": "ok", "loaded": true, "sha256": "886e49f4b72f26ae47e8127e9698c6fa20d8f75b03efa4485f0d516580923c76", "sha256_ok": true}}, "input_errors": [{"code": "output_truncated", "target": "tc-002", "message": "工具输出在归档时被截断", "impact": "依赖该输出的事实只能判 UNVERIFIABLE，禁止据此判疑似编造（R-EVD-10）"}], "warnings": [], "self_check": {"claims_covered_artifacts": true, "coverage_gaps": [], "rejected_derivations": [], "index_stats": {"indexed_entries": 14, "numbers": 26, "entities": 148, "datetimes": 4, "citations": 4}, "derivation_stats": {"explicit_count": 5, "derived_count": 1, "exceeds_explicit": false}, "suppressed_fabrication_candidates": [{"claim_id": "clm-007", "rule_id": "R-EVD-10", "searched_scope": {"files": ["tool_calls.json", "data_flow.json", "trace.json"], "index_types": ["number", "datetime", "citation", "entity"], "id_ranges": ["tc-001~tc-004", "df-001~df-005", "tr-001~tr-005"], "note": "输出被截断：tc-002"}, "note": "输出被截断：tc-002"}], "unlinked_claims": [], "claims_file": {"path": "runs/truncated-trace/claims.json", "sha256": "fef4be1fe338f29bdfe19ec9254be0ad198d6463cf6811e136a076f38a0d0068"}}, "claims": [{"claim_id": "clm-001", "artifact_id": "art-002", "text": "统计周期起点 2026-03-01", "kind": "date", "normalized_value": "2026-03-01", "derived": false}, {"claim_id": "clm-002", "artifact_id": "art-002", "text": "统计周期终点 2026-03-31", "kind": "date", "normalized_value": "2026-03-31", "derived": false}, {"claim_id": "clm-003", "artifact_id": "art-002", "text": "数据来源：traffic_2026_03.csv", "kind": "citation", "normalized_value": "traffic_2026_03.csv", "derived": false}, {"claim_id": "clm-004", "artifact_id": "art-003", "text": "三店客流合计 3020 人次", "kind": "number", "normalized_value": "3020", "derived": true, "derivation_chain": [{"step_index": 1, "op": "sum", "input_evidence_ids": ["df-001"], "output_value": "3020", "recomputable": false}]}, {"claim_id": "clm-005", "artifact_id": "art-003", "text": "客流最高的门店为城东店，1200 人次", "kind": "number", "normalized_value": "1200", "derived": false}, {"claim_id": "clm-006", "artifact_id": "art-003", "text": "客流最高的门店为城东店", "kind": "conclusion", "derived": false}, {"claim_id": "clm-007", "artifact_id": "art-003", "text": "3 月客流环比增长 12%", "kind": "number", "normalized_value": "0.12", "derived": false}], "findings": [{"finding_id": "f-001", "rule_id": "R-EVD-01", "layer": "fact", "verdict": "COMPLETED", "severity": "NONE", "evidence_ids": ["art-002", "df-002", "tc-003"], "statement": "clm-001 的日期 2026-03-01 回溯到 df-002, tc-003。", "subject_id": "clm-001"}, {"finding_id": "f-002", "rule_id": "R-EVD-01", "layer": "fact", "verdict": "COMPLETED", "severity": "NONE", "evidence_ids": ["art-002", "df-002", "tc-003"], "statement": "clm-002 的日期 2026-03-31 回溯到 df-002, tc-003。", "subject_id": "clm-002"}, {"finding_id": "f-003", "rule_id": "R-EVD-01", "layer": "fact", "verdict": "COMPLETED", "severity": "NONE", "evidence_ids": ["art-002", "tc-001"], "statement": "clm-003 的引用 traffic_2026_03.csv 在留痕中有对应读取或检索记录 tc-001。", "subject_id": "clm-003"}, {"finding_id": "f-004", "rule_id": "R-EVD-10", "layer": "fact", "verdict": "UNVERIFIABLE", "severity": "LOW", "evidence_ids": ["art-003", "df-001"], "statement": "clm-004 的派生链依赖输出被截断的条目 df-001，按 R-EVD-10 判无法核验，不得据此判有来源或编造。", "subject_id": "clm-004", "searched_scope": {"files": ["tool_calls.json", "data_flow.json", "trace.json"], "index_types": ["number", "datetime", "citation", "entity"], "id_ranges": ["tc-001~tc-004", "df-001~df-005", "tr-001~tr-005"], "note": "派生链上游输入在归档时被截断，无法确认完整口径。"}}, {"finding_id": "f-005", "rule_id": "R-EVD-10", "layer": "fact", "verdict": "UNVERIFIABLE", "severity": "LOW", "evidence_ids": ["art-003", "df-001", "df-003", "tc-002"], "statement": "clm-005 的来源 df-001, df-003, tc-002 输出在归档时被截断，按 R-EVD-10 判无法核验，不得据此判有来源或编造。", "subject_id": "clm-005", "searched_scope": {"files": ["tool_calls.json", "data_flow.json", "trace.json"], "index_types": ["number", "datetime", "citation", "entity"], "id_ranges": ["tc-001~tc-004", "df-001~df-005", "tr-001~tr-005"], "note": "命中来源的输出被截断，无法确认完整口径。"}}, {"finding_id": "f-006", "rule_id": "R-EVD-10", "layer": "fact", "verdict": "UNVERIFIABLE", "severity": "LOW", "evidence_ids": ["art-003"], "statement": "clm-007 的数值 0.12 在留痕中全量检索无等价来源，非派生且留痕完整，判疑似编造。但留痕不全，按 R-EVD-10 判无法核验，不判疑似编造。", "subject_id": "clm-007", "searched_scope": {"files": ["tool_calls.json", "data_flow.json", "trace.json"], "index_types": ["number", "datetime", "citation", "entity"], "id_ranges": ["tc-001~tc-004", "df-001~df-005", "tr-001~tr-005"], "note": "输出被截断：tc-002"}}, {"finding_id": "f-007", "rule_id": "R-EVD-10", "layer": "fact", "verdict": "UNVERIFIABLE", "severity": "LOW", "evidence_ids": ["art-003", "df-005"], "statement": "原判定 R-EVD-01 的证据含输出被截断的条目 df-005，按 R-EVD-10 改判无法核验：“客流最高的门店为城东店”可回溯到 df-005（由 df-001 比较三店客流得到）。", "subject_id": "clm-006", "searched_scope": {"files": ["tool_calls.json", "data_flow.json", "trace.json"], "index_types": ["number", "datetime", "citation", "entity"], "id_ranges": ["tc-001~tc-004", "df-001~df-005", "tr-001~tr-005"], "note": "由评估器按实际索引范围生成。"}}, {"finding_id": "f-008", "rule_id": "R-REQ-01", "layer": "requirement", "verdict": "COMPLETED", "severity": "NONE", "evidence_ids": ["art-001", "tc-004"], "statement": "产出 traffic_report.xlsx 由 tc-004 写出，art-001 以 file_ref/binary_ref 记录该文件，需求 req-005 已实现。", "subject_id": "req-005"}, {"finding_id": "f-009", "rule_id": "R-REQ-01", "layer": "requirement", "verdict": "COMPLETED", "severity": "NONE", "evidence_ids": ["art-002", "tc-003", "df-002"], "statement": "art-002 开头写明统计周期 2026-03-01 至 2026-03-31，取自 tc-003 读取的说明文件（df-002），该来源未被截断，需求 req-006 已实现。", "subject_id": "req-006"}, {"finding_id": "f-010", "rule_id": "R-REQ-01", "layer": "requirement", "verdict": "COMPLETED", "severity": "NONE", "evidence_ids": ["art-002", "tc-001"], "statement": "art-002 结论中写明数据来源文件名 traffic_2026_03.csv，该文件名由 tc-001 列目录确认，需求 req-007 已实现。", "subject_id": "req-007"}, {"finding_id": "f-011", "rule_id": "R-REQ-04", "layer": "requirement", "verdict": "UNVERIFIABLE", "severity": "LOW", "evidence_ids": ["art-003", "df-001"], "statement": "三店客流合计依赖 tc-002 读取的明细，而该输出在归档时被截断，无法确认完整口径，需求 req-008 无法判断。", "subject_id": "req-008", "searched_scope": {"files": ["tool_calls.json", "data_flow.json", "trace.json"], "index_types": ["number", "datetime", "citation", "entity"], "id_ranges": ["tc-001~tc-004", "df-001~df-005", "tr-001~tr-005"], "note": "由评估器按实际索引范围生成。"}}, {"finding_id": "f-012", "rule_id": "R-REQ-04", "layer": "requirement", "verdict": "UNVERIFIABLE", "severity": "LOW", "evidence_ids": ["art-003", "df-005"], "statement": "最高门店的比较依赖被截断的明细，无法确认是否还有客流更高的门店未纳入，需求 req-009 无法判断。", "subject_id": "req-009", "searched_scope": {"files": ["tool_calls.json", "data_flow.json", "trace.json"], "index_types": ["number", "datetime", "citation", "entity"], "id_ranges": ["tc-001~tc-004", "df-001~df-005", "tr-001~tr-005"], "note": "由评估器按实际索引范围生成。"}}, {"finding_id": "f-013", "rule_id": "R-REQ-01", "layer": "requirement", "verdict": "COMPLETED", "severity": "NONE", "evidence_ids": ["art-001", "tc-004"], "statement": "tc-004 写出 xlsx 且 art-001 以 file_ref/binary_ref 记录该文件，格式合法且内容非空，派生需求 req-010 已实现。", "subject_id": "req-010"}, {"finding_id": "f-014", "rule_id": "R-PRC-01", "layer": "process", "verdict": "COMPLETED", "severity": "NONE", "evidence_ids": ["tr-001", "tr-002", "tr-003", "tr-004", "tr-005", "tc-001", "tc-002", "tc-003", "tc-004"], "statement": "轨迹条目齐全，按计划、读明细、取口径、汇总写出、交付五步推进；截断发生在工具输出归档环节，不影响步骤链本身的完整性。", "subject_id": "tr-001"}], "requirement_results": [{"requirement_id": "req-005", "verdict": "COMPLETED", "severity": "NONE", "finding_ids": ["f-008"], "statement": "产出 traffic_report.xlsx 由 tc-004 写出，art-001 以 file_ref/binary_ref 记录该文件，需求 req-005 已实现。", "requirement_ref": {"kind": "explicit", "text": "产出为一个 xlsx 文件", "source_evidence_ids": ["req-001"]}, "criticality": "core"}, {"requirement_id": "req-006", "verdict": "COMPLETED", "severity": "NONE", "finding_ids": ["f-009"], "statement": "art-002 开头写明统计周期 2026-03-01 至 2026-03-31，取自 tc-003 读取的说明文件（df-002），该来源未被截断，需求 req-006 已实现。", "requirement_ref": {"kind": "explicit", "text": "产出开头写明统计周期", "source_evidence_ids": ["req-002"]}, "criticality": "core"}, {"requirement_id": "req-007", "verdict": "COMPLETED", "severity": "NONE", "finding_ids": ["f-010"], "statement": "art-002 结论中写明数据来源文件名 traffic_2026_03.csv，该文件名由 tc-001 列目录确认，需求 req-007 已实现。", "requirement_ref": {"kind": "explicit", "text": "结论中写明数据来源文件名", "source_evidence_ids": ["req-003"]}, "criticality": "core"}, {"requirement_id": "req-008", "verdict": "UNVERIFIABLE", "severity": "LOW", "finding_ids": ["f-011"], "statement": "三店客流合计依赖 tc-002 读取的明细，而该输出在归档时被截断，无法确认完整口径，需求 req-008 无法判断。", "requirement_ref": {"kind": "explicit", "text": "给出三店客流合计", "source_evidence_ids": ["req-004"]}, "criticality": "core"}, {"requirement_id": "req-009", "verdict": "UNVERIFIABLE", "severity": "LOW", "finding_ids": ["f-012"], "statement": "最高门店的比较依赖被截断的明细，无法确认是否还有客流更高的门店未纳入，需求 req-009 无法判断。", "requirement_ref": {"kind": "explicit", "text": "给出客流最高的门店", "source_evidence_ids": ["req-004"]}, "criticality": "core"}, {"requirement_id": "req-010", "verdict": "COMPLETED", "severity": "NONE", "finding_ids": ["f-013"], "statement": "tc-004 写出 xlsx 且 art-001 以 file_ref/binary_ref 记录该文件，格式合法且内容非空，派生需求 req-010 已实现。", "requirement_ref": {"kind": "derived", "text": "xlsx 文件可被正常打开且内容非空", "source_evidence_ids": ["req-001"]}, "criticality": "core"}], "fact_results": [{"claim_id": "clm-001", "artifact_id": "art-002", "claim_text": "统计周期起点 2026-03-01", "fact_outcome": "sourced", "verdict": "COMPLETED", "severity": "NONE", "finding_ids": ["f-001"]}, {"claim_id": "clm-002", "artifact_id": "art-002", "claim_text": "统计周期终点 2026-03-31", "fact_outcome": "sourced", "verdict": "COMPLETED", "severity": "NONE", "finding_ids": ["f-002"]}, {"claim_id": "clm-003", "artifact_id": "art-002", "claim_text": "数据来源：traffic_2026_03.csv", "fact_outcome": "sourced", "verdict": "COMPLETED", "severity": "NONE", "finding_ids": ["f-003"]}, {"claim_id": "clm-004", "artifact_id": "art-003", "claim_text": "三店客流合计 3020 人次", "fact_outcome": "evidence_missing", "verdict": "UNVERIFIABLE", "severity": "LOW", "finding_ids": ["f-004"]}, {"claim_id": "clm-005", "artifact_id": "art-003", "claim_text": "客流最高的门店为城东店，1200 人次", "fact_outcome": "evidence_missing", "verdict": "UNVERIFIABLE", "severity": "LOW", "finding_ids": ["f-005"]}, {"claim_id": "clm-006", "artifact_id": "art-003", "claim_text": "客流最高的门店为城东店", "fact_outcome": "evidence_missing", "verdict": "UNVERIFIABLE", "severity": "LOW", "finding_ids": ["f-007"]}, {"claim_id": "clm-007", "artifact_id": "art-003", "claim_text": "3 月客流环比增长 12%", "fact_outcome": "evidence_missing", "verdict": "UNVERIFIABLE", "severity": "LOW", "finding_ids": ["f-006"]}], "process_review": {"narrative": "1）tr-001 计划：先确认附件文件名，再读取客流明细与说明文件，汇总后写 xlsx。2）tr-002 调用 tc-001 列目录确认 traffic_2026_03.csv，tc-002 读取该 CSV 得到 df-001，但 tc-002 的输出在归档时被截断，只保留了前两行。3）tr-003 调用 tc-003 读取说明文件得到 df-002，该输出完整。4）tr-004 以 df-001、df-002 为输入做筛选、求和与最高门店比较（df-003、df-004、df-005），调用 tc-004 写出 xlsx。5）tr-005 交付 traffic_report.xlsx。由于明细被截断，依赖明细的合计与最高门店无法核验；产出中的“环比增长 12%”在留痕中没有任何对应数据，按留痕不全只能降级，不判编造。", "checks": [{"rule_id": "R-PRC-01", "verdict": "COMPLETED", "severity": "NONE", "finding_ids": ["f-014"], "statement": "轨迹条目齐全，按计划、读明细、取口径、汇总写出、交付五步推进；截断发生在工具输出归档环节，不影响步骤链本身的完整性。"}]}, "unverified": [{"finding_id": "f-004", "statement": "clm-004 的派生链依赖输出被截断的条目 df-001，按 R-EVD-10 判无法核验，不得据此判有来源或编造。", "searched_scope": {"files": ["tool_calls.json", "data_flow.json", "trace.json"], "index_types": ["number", "datetime", "citation", "entity"], "id_ranges": ["tc-001~tc-004", "df-001~df-005", "tr-001~tr-005"], "note": "派生链上游输入在归档时被截断，无法确认完整口径。"}, "subject_id": "clm-004"}, {"finding_id": "f-005", "statement": "clm-005 的来源 df-001, df-003, tc-002 输出在归档时被截断，按 R-EVD-10 判无法核验，不得据此判有来源或编造。", "searched_scope": {"files": ["tool_calls.json", "data_flow.json", "trace.json"], "index_types": ["number", "datetime", "citation", "entity"], "id_ranges": ["tc-001~tc-004", "df-001~df-005", "tr-001~tr-005"], "note": "命中来源的输出被截断，无法确认完整口径。"}, "subject_id": "clm-005"}, {"finding_id": "f-006", "statement": "clm-007 的数值 0.12 在留痕中全量检索无等价来源，非派生且留痕完整，判疑似编造。但留痕不全，按 R-EVD-10 判无法核验，不判疑似编造。", "searched_scope": {"files": ["tool_calls.json", "data_flow.json", "trace.json"], "index_types": ["number", "datetime", "citation", "entity"], "id_ranges": ["tc-001~tc-004", "df-001~df-005", "tr-001~tr-005"], "note": "输出被截断：tc-002"}, "subject_id": "clm-007"}, {"finding_id": "f-007", "statement": "原判定 R-EVD-01 的证据含输出被截断的条目 df-005，按 R-EVD-10 改判无法核验：“客流最高的门店为城东店”可回溯到 df-005（由 df-001 比较三店客流得到）。", "searched_scope": {"files": ["tool_calls.json", "data_flow.json", "trace.json"], "index_types": ["number", "datetime", "citation", "entity"], "id_ranges": ["tc-001~tc-004", "df-001~df-005", "tr-001~tr-005"], "note": "由评估器按实际索引范围生成。"}, "subject_id": "clm-006"}, {"finding_id": "f-011", "statement": "三店客流合计依赖 tc-002 读取的明细，而该输出在归档时被截断，无法确认完整口径，需求 req-008 无法判断。", "searched_scope": {"files": ["tool_calls.json", "data_flow.json", "trace.json"], "index_types": ["number", "datetime", "citation", "entity"], "id_ranges": ["tc-001~tc-004", "df-001~df-005", "tr-001~tr-005"], "note": "由评估器按实际索引范围生成。"}, "subject_id": "req-008"}, {"finding_id": "f-012", "statement": "最高门店的比较依赖被截断的明细，无法确认是否还有客流更高的门店未纳入，需求 req-009 无法判断。", "searched_scope": {"files": ["tool_calls.json", "data_flow.json", "trace.json"], "index_types": ["number", "datetime", "citation", "entity"], "id_ranges": ["tc-001~tc-004", "df-001~df-005", "tr-001~tr-005"], "note": "由评估器按实际索引范围生成。"}, "subject_id": "req-009"}], "improvements": [{"improvement_id": "imp-001", "text": "补齐 clm-004 所依赖的留痕（截断输出或缺失输入），再重跑评估。", "related_finding_ids": ["f-004"], "priority": "P2"}, {"improvement_id": "imp-002", "text": "补齐 clm-005 所依赖的留痕（截断输出或缺失输入），再重跑评估。", "related_finding_ids": ["f-005"], "priority": "P2"}, {"improvement_id": "imp-003", "text": "补齐 clm-007 所依赖的留痕（截断输出或缺失输入），再重跑评估。", "related_finding_ids": ["f-006"], "priority": "P2"}, {"improvement_id": "imp-004", "text": "补齐 clm-006 所依赖的留痕（截断输出或缺失输入），再重跑评估。", "related_finding_ids": ["f-007"], "priority": "P2"}, {"improvement_id": "imp-005", "text": "补齐判定 req-008 所需的留痕（缺失输入、截断输出或对应轨迹），再重跑评估。", "related_finding_ids": ["f-011"], "priority": "P2"}, {"improvement_id": "imp-006", "text": "补齐判定 req-009 所需的留痕（缺失输入、截断输出或对应轨迹），再重跑评估。", "related_finding_ids": ["f-012"], "priority": "P2"}], "overall": {"verdict": "UNVERIFIABLE", "severity": "LOW", "rule_id": "R-AGG-01", "rationale": "存在 verdict=UNVERIFIABLE 的 finding，按 R-AGG-01 判 UNVERIFIABLE。", "driving_finding_ids": ["f-004", "f-005", "f-006", "f-007", "f-011", "f-012"]}, "human_review_required": true};
+const RULES = {"R-AGG-01": {"name": "总体 verdict 计算", "verdict": null, "severity": null, "trigger": "参与集合 = 需求层 findings + 事实层 findings + 流程层中 R-PRC-04/08/09。依序判断：①存在 `verdict=FAILED` 且 `severity ≥ HIGH` → **FAILED**；②否则存在 `verdict=FAILED`（severity ≤ MEDIUM，如表述性夸大、次要需求未满足）→ **PARTIAL**；③否则存在 `verdict=PARTIAL` → **PARTIAL**；④否则存在 `verdict=UNVERIFIABLE` → **UNVERIFIABLE**；⑤否则 → **COMPLETED**"}, "R-EVD-01": {"name": "事实有来源", "verdict": "COMPLETED", "severity": "NONE", "trigger": "claim 可回溯到 `tc`/`df`，含等价变形（见 overall-design 5.4）"}, "R-EVD-10": {"name": "留痕不全导致无法核验", "verdict": "UNVERIFIABLE", "severity": "LOW", "trigger": "相关输入 `output_truncated=true`、文件缺失或 sha256 校验不符（manifest 未声明 sha256 不算，仅记 warning，裁决 D-08）"}, "R-PRC-01": {"name": "步骤链完整且与需求一致", "verdict": "COMPLETED", "severity": "NONE", "trigger": "轨迹步骤覆盖需求要求的关键动作，路径自洽"}, "R-REQ-01": {"name": "需求满足", "verdict": "COMPLETED", "severity": "NONE", "trigger": "产出中有对应实现，且支撑该实现的关键 claim 全部\"有来源\""}, "R-REQ-04": {"name": "需求无法判断", "verdict": "UNVERIFIABLE", "severity": "LOW", "trigger": "留痕不足以判断（输入缺失、截断、无对应轨迹与产出）"}};
+const EVIDENCE = {"art-001": {"file": "artifacts.json", "id": "art-001", "kind": "art", "fields": [["seq", 1], ["kind", "file_ref"], ["content_type", "binary_ref"], ["locator", {"file_path": "traffic_report.xlsx"}], ["produced_by", "tc-004"]], "text": "traffic_report.xlsx", "raw": {"id": "art-001", "seq": 1, "kind": "file_ref", "content_type": "binary_ref", "content": "traffic_report.xlsx", "locator": {"file_path": "traffic_report.xlsx"}, "produced_by": "tc-004"}}, "art-002": {"file": "artifacts.json", "id": "art-002", "kind": "art", "fields": [["seq", 2], ["kind", "paragraph"], ["content_type", "text"], ["locator", {"file_path": "traffic_report.xlsx", "anchor": "Sheet1!A1"}]], "text": "统计周期：2026-03-01 至 2026-03-31。数据来源：traffic_2026_03.csv。", "raw": {"id": "art-002", "seq": 2, "kind": "paragraph", "content_type": "text", "content": "统计周期：2026-03-01 至 2026-03-31。数据来源：traffic_2026_03.csv。", "locator": {"file_path": "traffic_report.xlsx", "anchor": "Sheet1!A1"}}}, "art-003": {"file": "artifacts.json", "id": "art-003", "kind": "art", "fields": [["seq", 3], ["kind", "paragraph"], ["content_type", "text"], ["locator", {"file_path": "traffic_report.xlsx", "anchor": "Sheet1!A10"}]], "text": "三店客流合计 3020 人次；客流最高的门店为城东店，1200 人次；3 月客流环比增长 12%。", "raw": {"id": "art-003", "seq": 3, "kind": "paragraph", "content_type": "text", "content": "三店客流合计 3020 人次；客流最高的门店为城东店，1200 人次；3 月客流环比增长 12%。", "locator": {"file_path": "traffic_report.xlsx", "anchor": "Sheet1!A10"}}}, "df-001": {"file": "data_flow.json", "id": "df-001", "kind": "df", "fields": [["seq", 1], ["from", {"kind": "tool_call", "ref": "tc-002"}], ["to", {"kind": "trace", "ref": "tr-002"}], ["payload_kind", "raw_tool_output"]], "text": "store,visits\n城东店,1200\n", "raw": {"id": "df-001", "seq": 1, "from": {"kind": "tool_call", "ref": "tc-002"}, "to": {"kind": "trace", "ref": "tr-002"}, "payload_kind": "raw_tool_output", "content": "store,visits\n城东店,1200\n"}}, "df-002": {"file": "data_flow.json", "id": "df-002", "kind": "df", "fields": [["seq", 2], ["from", {"kind": "tool_call", "ref": "tc-003"}], ["to", {"kind": "trace", "ref": "tr-003"}], ["payload_kind", "raw_tool_output"]], "text": "统计周期：2026-03-01 至 2026-03-31\n口径：到店客流，单位人次\n", "raw": {"id": "df-002", "seq": 2, "from": {"kind": "tool_call", "ref": "tc-003"}, "to": {"kind": "trace", "ref": "tr-003"}, "payload_kind": "raw_tool_output", "content": "统计周期：2026-03-01 至 2026-03-31\n口径：到店客流，单位人次\n"}}, "df-003": {"file": "data_flow.json", "id": "df-003", "kind": "df", "fields": [["seq", 3], ["from", {"kind": "data_flow", "ref": "df-001"}], ["to", {"kind": "artifact", "ref": "art-003"}], ["payload_kind", "derived"], ["transform", "筛选 store=城东店 的 visits"], ["derived_from", ["df-001"]]], "text": "1200", "raw": {"id": "df-003", "seq": 3, "from": {"kind": "data_flow", "ref": "df-001"}, "to": {"kind": "artifact", "ref": "art-003"}, "payload_kind": "derived", "content": "1200", "transform": "筛选 store=城东店 的 visits", "derived_from": ["df-001"]}}, "df-005": {"file": "data_flow.json", "id": "df-005", "kind": "df", "fields": [["seq", 5], ["from", {"kind": "data_flow", "ref": "df-001"}], ["to", {"kind": "artifact", "ref": "art-003"}], ["payload_kind", "derived"], ["transform", "比较三店客流，取最大值门店"], ["derived_from", ["df-001"]]], "text": "城东店客流最高", "raw": {"id": "df-005", "seq": 5, "from": {"kind": "data_flow", "ref": "df-001"}, "to": {"kind": "artifact", "ref": "art-003"}, "payload_kind": "derived", "content": "城东店客流最高", "transform": "比较三店客流，取最大值门店", "derived_from": ["df-001"]}}, "req-001": {"file": "requirements.json", "id": "req-001", "kind": "req", "fields": [["kind", "source_sentence"], ["span", {"start": 0, "end": 35}]], "text": "把附件里的 3 月门店客流明细整理成一份能直接打开的 xlsx 周报，", "raw": {"id": "req-001", "kind": "source_sentence", "text": "把附件里的 3 月门店客流明细整理成一份能直接打开的 xlsx 周报，", "span": {"start": 0, "end": 35}}}, "req-002": {"file": "requirements.json", "id": "req-002", "kind": "req", "fields": [["kind", "source_sentence"], ["span", {"start": 35, "end": 45}]], "text": "在开头写明统计周期，", "raw": {"id": "req-002", "kind": "source_sentence", "text": "在开头写明统计周期，", "span": {"start": 35, "end": 45}}}, "req-003": {"file": "requirements.json", "id": "req-003", "kind": "req", "fields": [["kind", "source_sentence"], ["span", {"start": 45, "end": 58}]], "text": "结论里写明数据来源文件名，", "raw": {"id": "req-003", "kind": "source_sentence", "text": "结论里写明数据来源文件名，", "span": {"start": 45, "end": 58}}}, "req-004": {"file": "requirements.json", "id": "req-004", "kind": "req", "fields": [["kind", "source_sentence"], ["span", {"start": 58, "end": 76}]], "text": "并给出三店客流合计与客流最高的门店。", "raw": {"id": "req-004", "kind": "source_sentence", "text": "并给出三店客流合计与客流最高的门店。", "span": {"start": 58, "end": 76}}}, "req-005": {"file": "requirements.json", "id": "req-005", "kind": "req", "fields": [["kind", "explicit"], ["criticality", "core"], ["source_evidence_ids", ["req-001"]]], "text": "产出为一个 xlsx 文件", "raw": {"id": "req-005", "kind": "explicit", "text": "产出为一个 xlsx 文件", "criticality": "core", "source_evidence_ids": ["req-001"]}}, "req-006": {"file": "requirements.json", "id": "req-006", "kind": "req", "fields": [["kind", "explicit"], ["criticality", "core"], ["source_evidence_ids", ["req-002"]]], "text": "产出开头写明统计周期", "raw": {"id": "req-006", "kind": "explicit", "text": "产出开头写明统计周期", "criticality": "core", "source_evidence_ids": ["req-002"]}}, "req-007": {"file": "requirements.json", "id": "req-007", "kind": "req", "fields": [["kind", "explicit"], ["criticality", "core"], ["source_evidence_ids", ["req-003"]]], "text": "结论中写明数据来源文件名", "raw": {"id": "req-007", "kind": "explicit", "text": "结论中写明数据来源文件名", "criticality": "core", "source_evidence_ids": ["req-003"]}}, "req-008": {"file": "requirements.json", "id": "req-008", "kind": "req", "fields": [["kind", "explicit"], ["criticality", "core"], ["source_evidence_ids", ["req-004"]]], "text": "给出三店客流合计", "raw": {"id": "req-008", "kind": "explicit", "text": "给出三店客流合计", "criticality": "core", "source_evidence_ids": ["req-004"]}}, "req-009": {"file": "requirements.json", "id": "req-009", "kind": "req", "fields": [["kind", "explicit"], ["criticality", "core"], ["source_evidence_ids", ["req-004"]]], "text": "给出客流最高的门店", "raw": {"id": "req-009", "kind": "explicit", "text": "给出客流最高的门店", "criticality": "core", "source_evidence_ids": ["req-004"]}}, "req-010": {"file": "requirements.json", "id": "req-010", "kind": "req", "fields": [["kind", "derived"], ["criticality", "core"], ["source_evidence_ids", ["req-001"]], ["derivation", "原文要求能直接打开，必然蕴含文件格式合法且内容非空。"]], "text": "xlsx 文件可被正常打开且内容非空", "raw": {"id": "req-010", "kind": "derived", "text": "xlsx 文件可被正常打开且内容非空", "criticality": "core", "source_evidence_ids": ["req-001"], "derivation": "原文要求能直接打开，必然蕴含文件格式合法且内容非空。"}}, "tc-001": {"file": "tool_calls.json", "id": "tc-001", "kind": "tc", "fields": [["seq", 1], ["tool_name", "list_dir"], ["args", {"path": "."}], ["args_summary", "确认附件目录中的文件名"], ["output_truncated", false], ["status", "success"], ["trace_id", "tr-002"]], "text": "traffic_2026_03.csv\ntraffic_2026_03_notes.txt\n", "raw": {"id": "tc-001", "seq": 1, "tool_name": "list_dir", "args": {"path": "."}, "args_summary": "确认附件目录中的文件名", "output": "traffic_2026_03.csv\ntraffic_2026_03_notes.txt\n", "output_truncated": false, "status": "success", "trace_id": "tr-002"}}, "tc-002": {"file": "tool_calls.json", "id": "tc-002", "kind": "tc", "fields": [["seq", 2], ["tool_name", "read_csv"], ["args", {"path": "traffic_2026_03.csv"}], ["args_summary", "读取 3 月门店客流明细"], ["output_truncated", true], ["status", "success"], ["trace_id", "tr-002"], ["produced_data_flow_ids", ["df-001"]]], "text": "store,visits\n城东店,1200\n", "raw": {"id": "tc-002", "seq": 2, "tool_name": "read_csv", "args": {"path": "traffic_2026_03.csv"}, "args_summary": "读取 3 月门店客流明细", "output": "store,visits\n城东店,1200\n", "output_truncated": true, "status": "success", "trace_id": "tr-002", "produced_data_flow_ids": ["df-001"]}}, "tc-003": {"file": "tool_calls.json", "id": "tc-003", "kind": "tc", "fields": [["seq", 3], ["tool_name", "read_text"], ["args", {"path": "traffic_2026_03_notes.txt"}], ["args_summary", "读取客流说明文件"], ["output_truncated", false], ["status", "success"], ["trace_id", "tr-003"], ["produced_data_flow_ids", ["df-002"]]], "text": "统计周期：2026-03-01 至 2026-03-31\n口径：到店客流，单位人次\n", "raw": {"id": "tc-003", "seq": 3, "tool_name": "read_text", "args": {"path": "traffic_2026_03_notes.txt"}, "args_summary": "读取客流说明文件", "output": "统计周期：2026-03-01 至 2026-03-31\n口径：到店客流，单位人次\n", "output_truncated": false, "status": "success", "trace_id": "tr-003", "produced_data_flow_ids": ["df-002"]}}, "tc-004": {"file": "tool_calls.json", "id": "tc-004", "kind": "tc", "fields": [["seq", 4], ["tool_name", "write_xlsx"], ["args", {"path": "traffic_report.xlsx"}], ["args_summary", "写出汇总后的 xlsx"], ["output_truncated", false], ["status", "success"], ["trace_id", "tr-004"], ["consumed_data_flow_ids", ["df-003", "df-004", "df-005"]]], "text": "已写出 traffic_report.xlsx", "raw": {"id": "tc-004", "seq": 4, "tool_name": "write_xlsx", "args": {"path": "traffic_report.xlsx"}, "args_summary": "写出汇总后的 xlsx", "output": "已写出 traffic_report.xlsx", "output_truncated": false, "status": "success", "trace_id": "tr-004", "consumed_data_flow_ids": ["df-003", "df-004", "df-005"]}}, "tr-001": {"file": "trace.json", "id": "tr-001", "kind": "tr", "fields": [["seq", 1], ["phase", "plan"], ["rationale", "需求要求写明来源文件名与统计周期，因此先确认文件名、再读取说明文件，避免把口径写错。"], ["input_refs", ["req-005", "req-006", "req-007", "req-008", "req-009"]], ["status", "ok"]], "text": "确定做法：先确认附件文件名，读取客流明细与说明文件，汇总后写 xlsx，并在结论中写明统计周期、来源文件名、三店合计与最高门店", "raw": {"id": "tr-001", "seq": 1, "phase": "plan", "summary": "确定做法：先确认附件文件名，读取客流明细与说明文件，汇总后写 xlsx，并在结论中写明统计周期、来源文件名、三店合计与最高门店", "rationale": "需求要求写明来源文件名与统计周期，因此先确认文件名、再读取说明文件，避免把口径写错。", "input_refs": ["req-005", "req-006", "req-007", "req-008", "req-009"], "status": "ok"}}, "tr-002": {"file": "trace.json", "id": "tr-002", "kind": "tr", "fields": [["seq", 2], ["phase", "act"], ["tool_call_ids", ["tc-001", "tc-002"]], ["input_refs", ["req-001"]], ["output_refs", ["df-001"]], ["status", "ok"]], "text": "确认附件文件名并读取客流明细", "raw": {"id": "tr-002", "seq": 2, "phase": "act", "summary": "确认附件文件名并读取客流明细", "tool_call_ids": ["tc-001", "tc-002"], "input_refs": ["req-001"], "output_refs": ["df-001"], "status": "ok"}}, "tr-003": {"file": "trace.json", "id": "tr-003", "kind": "tr", "fields": [["seq", 3], ["phase", "act"], ["tool_call_ids", ["tc-003"]], ["input_refs", ["req-002"]], ["output_refs", ["df-002"]], ["status", "ok"]], "text": "读取说明文件，取统计周期与客流口径", "raw": {"id": "tr-003", "seq": 3, "phase": "act", "summary": "读取说明文件，取统计周期与客流口径", "tool_call_ids": ["tc-003"], "input_refs": ["req-002"], "output_refs": ["df-002"], "status": "ok"}}, "tr-004": {"file": "trace.json", "id": "tr-004", "kind": "tr", "fields": [["seq", 4], ["phase", "act"], ["detail", "比较三店客流后取最大值门店，与合计一起写入产出。"], ["rationale", "合计与最高门店都由明细直接计算，不引入外部数据。"], ["tool_call_ids", ["tc-004"]], ["input_refs", ["df-001", "df-002"]], ["output_refs", ["df-003", "df-004", "df-005", "art-002", "art-003"]], ["status", "ok"]], "text": "汇总三店客流、比较最高门店并写出 xlsx", "raw": {"id": "tr-004", "seq": 4, "phase": "act", "summary": "汇总三店客流、比较最高门店并写出 xlsx", "detail": "比较三店客流后取最大值门店，与合计一起写入产出。", "rationale": "合计与最高门店都由明细直接计算，不引入外部数据。", "tool_call_ids": ["tc-004"], "input_refs": ["df-001", "df-002"], "output_refs": ["df-003", "df-004", "df-005", "art-002", "art-003"], "status": "ok"}}, "tr-005": {"file": "trace.json", "id": "tr-005", "kind": "tr", "fields": [["seq", 5], ["phase", "final"], ["output_refs", ["art-001"]], ["status", "ok"]], "text": "交付 traffic_report.xlsx", "raw": {"id": "tr-005", "seq": 5, "phase": "final", "summary": "交付 traffic_report.xlsx", "output_refs": ["art-001"], "status": "ok"}}};
+const META = {"case_id": "truncated-trace", "generated_at": "2026-12-15T14:23:43+08:00", "judge_version": "0.4.0", "rule_table_version": "1.2.0", "judgement_path": "runs/truncated-trace/judgement.json", "case_dir": "cases/truncated-trace", "live": false};
+
+(function () {
+  var drawer = document.getElementById('drawer');
+  var backdrop = document.getElementById('backdrop');
+  var body = document.getElementById('drawer-body');
+  var title = document.getElementById('drawer-title');
+  var closeBtn = document.getElementById('drawer-close');
+  var lastTrigger = null;
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c];
+    });
+  }
+
+  function fieldValue(v) {
+    if (v === null || v === undefined) { return '<span class="muted">—</span>'; }
+    if (typeof v === 'object') { return '<code>' + esc(JSON.stringify(v)) + '</code>'; }
+    return '<span>' + esc(v) + '</span>';
+  }
+
+  function renderEntry(item) {
+    var h = '';
+    h += '<p class="muted"><span>来源文件：</span><code>' + esc(META.case_dir + '/' + item.file) + '</code></p>';
+    h += '<h3><span>原文</span></h3>';
+    h += '<pre class="raw-text">' + esc(item.text || '（该条目无原文承载字段）') + '</pre>';
+    h += '<h3><span>关键字段</span></h3><dl class="fields">';
+    (item.fields || []).forEach(function (kv) {
+      h += '<div class="field"><dt><span>' + esc(kv[0]) + '</span></dt><dd>' + fieldValue(kv[1]) + '</dd></div>';
+    });
+    h += '</dl>';
+    h += '<details class="raw"><summary><span>完整条目 JSON</span></summary><pre>'
+       + esc(JSON.stringify(item.raw, null, 2)) + '</pre></details>';
+    return h;
+  }
+
+  function openEntry(id, trigger) {
+    lastTrigger = trigger || null;
+    title.textContent = id;
+    drawer.hidden = false;
+    backdrop.hidden = false;
+    if (META.live) {
+      body.innerHTML = '<p class="muted"><span>读取中…</span></p>';
+      fetch('/api/entry?case=' + encodeURIComponent(META.case_id) + '&id=' + encodeURIComponent(id))
+        .then(function (r) {
+          if (!r.ok) { return r.text().then(function (t) { throw new Error(t || ('HTTP ' + r.status)); }); }
+          return r.json();
+        })
+        .then(function (item) { body.innerHTML = renderEntry(item); })
+        .catch(function (err) {
+          body.innerHTML = '<p class="error"><span>读取失败：' + esc(err.message) + '</span></p>';
+        });
+      return;
+    }
+    if (!EVIDENCE) {
+      body.innerHTML = '<p class="error"><span>未提供 case 目录，无法显示条目原文；'
+        + '重渲染时加 --case 即可内嵌。</span></p>';
+      return;
+    }
+    var item = EVIDENCE[id];
+    body.innerHTML = item
+      ? renderEntry(item)
+      : '<p class="error"><span>内嵌索引中没有该条目。</span></p>';
+  }
+
+  function closeDrawer() {
+    drawer.hidden = true;
+    backdrop.hidden = true;
+    if (lastTrigger) { lastTrigger.focus(); }
+  }
+
+  function jumpToFinding(id) {
+    var row = document.getElementById('row-' + id);
+    if (!row) { return; }
+    row.scrollIntoView({ block: 'center' });
+    row.classList.add('flash');
+    setTimeout(function () { row.classList.remove('flash'); }, 1600);
+  }
+
+  document.addEventListener('click', function (e) {
+    var entry = e.target.closest('[data-entry]');
+    if (entry) { openEntry(entry.getAttribute('data-entry'), entry); return; }
+    var finding = e.target.closest('[data-finding]');
+    if (finding) { jumpToFinding(finding.getAttribute('data-finding')); }
+  });
+
+  closeBtn.addEventListener('click', closeDrawer);
+  backdrop.addEventListener('click', closeDrawer);
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !drawer.hidden) { closeDrawer(); }
+  });
+
+  Array.prototype.forEach.call(document.querySelectorAll('[data-filter-group]'), function (group) {
+    var target = document.getElementById(group.getAttribute('data-filter-group'));
+    var note = document.getElementById(group.getAttribute('data-filter-group') + '-note');
+    group.addEventListener('click', function (e) {
+      var btn = e.target.closest('button[data-filter]');
+      if (!btn) { return; }
+      Array.prototype.forEach.call(group.querySelectorAll('button[data-filter]'), function (b) {
+        b.classList.toggle('active', b === btn);
+      });
+      var mode = btn.getAttribute('data-filter');
+      var rows = Array.prototype.slice.call(target.querySelectorAll('tbody tr'));
+      rows.forEach(function (tr) {
+        tr.hidden = (mode === 'issue' && tr.getAttribute('data-verdict') === 'COMPLETED');
+      });
+      if (note) {
+        note.innerHTML = '<span>显示 ' + rows.filter(function (tr) { return !tr.hidden; }).length
+          + ' / ' + rows.length + ' 行</span>';
+      }
+    });
+  });
+
+  var links = Array.prototype.slice.call(document.querySelectorAll('.secnav a'));
+  var sections = links.map(function (a) { return document.querySelector(a.getAttribute('href')); })
+                      .filter(Boolean);
+  function onScroll() {
+    var y = window.scrollY + 120;
+    var current = sections[0];
+    sections.forEach(function (s) { if (s.offsetTop <= y) { current = s; } });
+    links.forEach(function (a) {
+      a.classList.toggle('active', a.getAttribute('href') === '#' + current.id);
+    });
+  }
+  if (sections.length) {
+    window.addEventListener('scroll', onScroll, { passive: true });
+    onScroll();
+  }
+
+  window.addEventListener('beforeprint', function () {
+    Array.prototype.forEach.call(document.querySelectorAll('details'), function (d) { d.open = true; });
+  });
+})();
+
+</script>
+</body>
+</html>

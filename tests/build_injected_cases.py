@@ -14,11 +14,15 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import hashutil  # noqa: E402  scripts/ 下的统一哈希口径（换行归一为 LF）
+
 CASES = ROOT / "cases"
 
 RAW_TEXT = ("把附件里的 3 月门店客流明细整理成一份能直接打开的 xlsx 周报，"
@@ -99,14 +103,14 @@ SPEC = {
 
 
 def _sha256(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    return hashutil.sha256_file(path)
 
 
 def _dump(path: Path, data) -> None:
+    """按字节写出：内容固定为 LF，不随运行平台改变（构建结果可复现）。"""
     path.parent.mkdir(parents=True, exist_ok=True)
-    with path.open("w", encoding="utf-8") as handle:
-        json.dump(data, handle, ensure_ascii=False, indent=2)
-        handle.write("\n")
+    text = json.dumps(data, ensure_ascii=False, indent=2) + "\n"
+    path.write_bytes(text.encode("utf-8"))
 
 
 def _requirements(case_id: str) -> dict:

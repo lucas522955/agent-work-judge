@@ -17,3 +17,6 @@ venv/
 Thumbs.db
 .idea/
 .vscode/
+
+# 本地测试作业区（assignments/ 下的作业仓库仅本地使用，不上传）
+assignments/

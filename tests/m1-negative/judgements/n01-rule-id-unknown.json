@@ -50,7 +50,7 @@
     "suppressed_fabrication_candidates": [],
     "claims_file": {
       "path": "tests/m1-negative/case-min/claims.json",
-      "sha256": "275aaf990e2a6668cbcdf06ad1a9adba50381a9e88ccdb3f593dd023329ef2fc"
+      "sha256": "4f8b8b848e4af4675daba8de3d7b411038c0a3ce40d0c971b69834886f98ae3f"
     },
     "unlinked_claims": []
   },
