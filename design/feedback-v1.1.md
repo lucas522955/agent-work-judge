@@ -1,7 +1,7 @@
 # agent-work-judge v1.1 反馈（进行中）
 
 对象：第三阶段派发指令 W1~W6
-状态：**W1~W4 均经总工核验通过（`dispatch/W1~W4核验单.md`；W4 结论「通过，放行 W5」）；W5 已完成，停线待核实**；W6 待核实后继续
+状态：**W1~W5 均经总工核验通过（`dispatch/W1~W5核验单.md`；W5 结论「通过，放行 W6」）；W6 已完成，停线待终验签核 v1.1**
 版本：规则表仍 1.2.0 / 45 条（未改任何判定规则）；judge 已升 0.4.0
 
 ---
@@ -54,7 +54,7 @@
 7. 交付两份 live 样例：`design/ui-sample-dashboard.html`、`design/ui-sample-detail-live.html`（从运行中的 `cli ui` 服务端抓取）。
 8. 验收（证据 2.23~2.30）：六例 `render_html_check` 全过、恒定 LF、零外部引用；离线与实时两种抽屉都能显示 `df-001` 原文；事实层"仅问题项"筛出 1 / 7 行；仪表盘 6 个 case 排序与四档筛选正确；`judge` 端到端产出三份文件且 verify 通过；探针 9 项、cross-loader、rules-check、gen-md 均不受影响。
 
-### W5 一键测试 + CI（已完成，停线待核实）
+### W5 一键测试 + CI（已完成，已核验通过）
 
 1. 新增 `tests/run_all.py`（按 `dispatch/W4核验单.md` 第三节放行规格）：
    - 第 1~4 项用子进程跑 CLI：`rules-check`、`schema_check --selftest`、`cross_check --negative`、`probe_m3`；
@@ -69,9 +69,15 @@
 3. `README.md`「一键测试」占位段回填：两条命令、覆盖九项、换行口径自适应说明、CI 矩阵与 `core.autocrlf false`。
 4. 验收（证据 2.32~2.34）：本机 LF 检出 **14 通过 / 0 失败 / 1 跳过（exit=0）**；`--vs-head` **15 通过 / 0 失败 / 0 跳过**；CRLF 模拟检出（1155 个文本文件转 CRLF、跳过 21 个二进制）**14 通过 / 0 失败 / 1 跳过（exit=0）**。run_all 全程写临时目录，仓库侧无新增改动（2.36）。
 
-### W6（未开始）
+### W6 全量回归 + 提交推送（已完成，停线待终验）
 
-- 全量回归 + 提交推送（提交信息注明 `.gitignore` 的 `assignments/` 改动）；W1 偏离 4 记录的"真实 `git clone` 双检出复跑"与 CI 首次运行结果留到 W6 提交后核验。
+1. 提交前复核（证据 2.38~2.40）：LF 检出 14 通过 / 0 失败 / 1 跳过；`--vs-head` 15 通过 / 0 失败 / 0 跳过；CRLF 强模拟检出 14 通过 / 0 失败 / 1 跳过，均 exit=0。
+2. 提交（证据 2.41~2.42）：`git add -A` 后 72 个文件入提交（+7922 / -149）；仅换行差异的文件（case 输入 JSON、两份规则表、`case-min/claims.json`）未进入提交；提交 `290878e`，信息注明 v1.1 五项修复清单与 `.gitignore` 的 `assignments/` 改动；提交后工作树干净。
+3. 推送（证据 2.43）：`65675ef..290878e main -> main`；`git ls-remote` 远程 main = `290878eb9c30661e8f69386713ee79cda6fd9083`。
+4. 真实 `git clone` 双检出（证据 2.44~2.45）：`core.autocrlf=false` 与 `=true` 各克隆一份，检出均为 LF（`cases/clean-01/manifest.json` CRLF 计数 0），run_all 均 14 通过 / 0 失败 / 1 跳过——W1 偏离 4 闭环。
+5. **CI 首跑失败并已修复**（证据 2.46~2.51）：ubuntu 两个 job 通过、windows 两个 job 失败——`run_all.py` 在 GitHub Actions 的 cp1252 控制台打印中文首行即 `UnicodeEncodeError`。修复：本进程 `stdout` / `stderr` 重配 UTF-8（`errors=replace`），子进程 `PYTHONIOENCODING=utf-8`（`tests/run_all.py` +14 / -1）；本机 LF、cp1252 模拟、CRLF 三种复跑全绿；修复提交 `99debad` 推送后 CI 四 job（ubuntu-latest / windows-latest × 3.11 / 3.13）全绿。
+6. 最终 HEAD 复跑（证据 2.52~2.53）：`99debad` 的双检出克隆 run_all 均全绿。
+7. 远程 commit：v1.1 主提交 `290878eb9c30661e8f69386713ee79cda6fd9083`；CI 编码修复 `99debadcda4850ce27f130b768bdac682cf14bc0`；本反馈文档的提交在其推送后另行告知（无法写入自身）。
 
 ---
 
@@ -1581,6 +1587,1122 @@ PASS  证据块 2.36 与捕获逐字一致
 结论：全部通过
 ```
 
+## 2G. W6 核实证据（命令原样输出）
+
+> 说明：2.38~2.53 由 `evidence_w6_*.ps1` 分阶段重跑并捕获到临时文件，再由脚本逐块写入本文件；捕获时 PowerShell 输出为 CRLF，写入前只做换行归一（LF），内容未改。2.46 的失败日志按块内说明截取回溯片段。2.54 为本节写入后的独立复核输出（`verify_w6_feedback.py`）。
+
+### 2.38 提交前复核：本机 LF 检出 `python tests/run_all.py`（exit=0）
+
+```
+检出换行口径：LF；Python 3.11.9
+[PASS] rules-check
+[PASS] schema-selftest
+[PASS] cross-loader
+[PASS] probe-m3
+[PASS] pipeline clean-01
+[PASS] pipeline tampered-number
+[PASS] pipeline tampered-citation
+[PASS] pipeline tampered-exaggeration
+[PASS] pipeline truncated-trace
+[PASS] pipeline library-01
+[PASS] crlf-checkout
+[PASS] build-determinism
+[PASS] archives
+[PASS] report-html
+[SKIP] vs-head · 未启用（--vs-head）
+
+== 汇总 ==
+PASS  rules-check                     
+PASS  schema-selftest                 
+PASS  cross-loader                    
+PASS  probe-m3                        
+PASS  pipeline clean-01               
+PASS  pipeline tampered-number        
+PASS  pipeline tampered-citation      
+PASS  pipeline tampered-exaggeration  
+PASS  pipeline truncated-trace        
+PASS  pipeline library-01             
+PASS  crlf-checkout                   
+PASS  build-determinism               
+PASS  archives                        
+PASS  report-html                     
+SKIP  vs-head                         未启用（--vs-head）
+
+结果：14 通过 / 0 失败 / 1 跳过（检出换行口径：LF；Python 3.11.9）
+```
+
+### 2.39 提交前复核：`python tests/run_all.py --vs-head`（exit=0）
+
+```
+检出换行口径：LF；Python 3.11.9
+[PASS] rules-check
+[PASS] schema-selftest
+[PASS] cross-loader
+[PASS] probe-m3
+[PASS] pipeline clean-01
+[PASS] pipeline tampered-number
+[PASS] pipeline tampered-citation
+[PASS] pipeline tampered-exaggeration
+[PASS] pipeline truncated-trace
+[PASS] pipeline library-01
+[PASS] crlf-checkout
+[PASS] build-determinism
+[PASS] archives
+[PASS] report-html
+[PASS] vs-head · 与 HEAD 无非预期差异
+
+== 汇总 ==
+PASS  rules-check                     
+PASS  schema-selftest                 
+PASS  cross-loader                    
+PASS  probe-m3                        
+PASS  pipeline clean-01               
+PASS  pipeline tampered-number        
+PASS  pipeline tampered-citation      
+PASS  pipeline tampered-exaggeration  
+PASS  pipeline truncated-trace        
+PASS  pipeline library-01             
+PASS  crlf-checkout                   
+PASS  build-determinism               
+PASS  archives                        
+PASS  report-html                     
+PASS  vs-head                         与 HEAD 无非预期差异
+
+结果：15 通过 / 0 失败 / 0 跳过（检出换行口径：LF；Python 3.11.9）
+```
+
+### 2.40 提交前复核：CRLF 强模拟检出跑 `python tests/run_all.py`（exit=0）
+
+```
+副本：C:\Users\Lucas\AppData\Local\Temp\awj-crlf-checkout-s2pc84yl\repo
+转 CRLF 文件 1156 个，跳过二进制 21 个
+抽样 cases/clean-01/manifest.json crlf=63 lf=63
+检出换行口径：CRLF；Python 3.11.9
+[PASS] rules-check
+[PASS] schema-selftest
+[PASS] cross-loader
+[PASS] probe-m3
+[PASS] pipeline clean-01
+[PASS] pipeline tampered-number
+[PASS] pipeline tampered-citation
+[PASS] pipeline tampered-exaggeration
+[PASS] pipeline truncated-trace
+[PASS] pipeline library-01
+[PASS] crlf-checkout
+[PASS] build-determinism
+[PASS] archives
+[PASS] report-html
+[SKIP] vs-head · 未启用（--vs-head）
+
+== 汇总 ==
+PASS  rules-check                     
+PASS  schema-selftest                 
+PASS  cross-loader                    
+PASS  probe-m3                        
+PASS  pipeline clean-01               
+PASS  pipeline tampered-number        
+PASS  pipeline tampered-citation      
+PASS  pipeline tampered-exaggeration  
+PASS  pipeline truncated-trace        
+PASS  pipeline library-01             
+PASS  crlf-checkout                   
+PASS  build-determinism               
+PASS  archives                        
+PASS  report-html                     
+SKIP  vs-head                         未启用（--vs-head）
+
+结果：14 通过 / 0 失败 / 1 跳过（检出换行口径：CRLF；Python 3.11.9）
+
+run_all exit=0
+```
+
+### 2.41 提交范围（`git status --porcelain -uall` / `git diff --stat` / 分支与远程）
+
+```
+== git status --porcelain -uall ==
+ M .gitignore
+ M README.md
+ M SKILL.md
+ M cases/clean-01/manifest.json
+ M cases/clean-01/requirements.json
+ M cases/tampered-citation/artifacts.json
+ M cases/tampered-citation/data_flow.json
+ M cases/tampered-citation/manifest.json
+ M cases/tampered-citation/requirements.json
+ M cases/tampered-citation/tool_calls.json
+ M cases/tampered-citation/trace.json
+ M cases/tampered-exaggeration/artifacts.json
+ M cases/tampered-exaggeration/data_flow.json
+ M cases/tampered-exaggeration/manifest.json
+ M cases/tampered-exaggeration/requirements.json
+ M cases/tampered-exaggeration/tool_calls.json
+ M cases/tampered-exaggeration/trace.json
+ M cases/tampered-number/artifacts.json
+ M cases/tampered-number/data_flow.json
+ M cases/tampered-number/manifest.json
+ M cases/tampered-number/requirements.json
+ M cases/tampered-number/tool_calls.json
+ M cases/tampered-number/trace.json
+ M cases/truncated-trace/artifacts.json
+ M cases/truncated-trace/data_flow.json
+ M cases/truncated-trace/manifest.json
+ M cases/truncated-trace/requirements.json
+ M cases/truncated-trace/tool_calls.json
+ M cases/truncated-trace/trace.json
+ M design/rules-table.md
+ M references/rules-table.md
+ M runs/clean-01/judgement.json
+ M runs/clean-01/prepared.json
+ M runs/clean-01/report.md
+ M runs/tampered-citation/judgement.json
+ M runs/tampered-citation/prepared.json
+ M runs/tampered-citation/report.md
+ M runs/tampered-exaggeration/judgement.json
+ M runs/tampered-exaggeration/prepared.json
+ M runs/tampered-exaggeration/report.md
+ M runs/tampered-number/judgement.json
+ M runs/tampered-number/prepared.json
+ M runs/tampered-number/report.md
+ M runs/truncated-trace/judgement.json
+ M runs/truncated-trace/prepared.json
+ M runs/truncated-trace/report.md
+ M scripts/cli.py
+ M scripts/gen_rules_md.py
+ M scripts/loader.py
+ M scripts/pipeline.py
+ M scripts/render.py
+ M scripts/validate.py
+ M tests/build_injected_cases.py
+ M tests/demo/build_demo_case.py
+ M tests/demo/runs/library-01/judgement.json
+ M tests/demo/runs/library-01/prepared.json
+ M tests/demo/runs/library-01/report.md
+ M tests/m1-negative/case-min/claims.json
+ M tests/m1-negative/judgements/n01-rule-id-unknown.json
+ M tests/m1-negative/judgements/n02-severity-mismatch.json
+ M tests/m1-negative/judgements/n03-evidence-empty.json
+ M tests/m1-negative/judgements/n04-unverifiable-no-scope.json
+ M tests/m1-negative/judgements/n05-priority-mismatch.json
+ M tests/m1-negative/judgements/n06-annotation-rule.json
+ M tests/m1-negative/judgements/n07-step-forward-ref.json
+ M tests/m1-negative/judgements/n08-recomputable-mismatch.json
+ M tests/m1-negative/judgements/n09-derived-flag-mismatch.json
+ M tests/m1-negative/judgements/n10-evidence-not-exist.json
+ M tests/m1-negative/judgements/n11-verdict-mismatch.json
+ M tests/m1-negative/judgements/valid.json
+?? .gitattributes
+?? .github/workflows/ci.yml
+?? design/feedback-v1.1.md
+?? design/ui-design.md
+?? design/ui-sample-dashboard.html
+?? design/ui-sample-detail-live.html
+?? design/ui-sample-report.html
+?? "dispatch/W1\346\240\270\351\252\214\345\215\225.md"
+?? "dispatch/W2\346\240\270\351\252\214\345\215\225.md"
+?? "dispatch/W3\346\240\270\351\252\214\345\215\225.md"
+?? "dispatch/W4\346\240\270\351\252\214\345\215\225.md"
+?? "dispatch/W4\350\256\276\350\256\241\346\240\270\345\207\206\345\215\225.md"
+?? "dispatch/W5\346\240\270\351\252\214\345\215\225.md"
+?? "dispatch/\347\254\254\344\270\211\351\230\266\346\256\265\346\264\276\345\217\221\346\214\207\344\273\244.md"
+?? runs/clean-01/report.html
+?? runs/tampered-citation/report.html
+?? runs/tampered-exaggeration/report.html
+?? runs/tampered-number/report.html
+?? runs/truncated-trace/report.html
+?? scripts/evidence.py
+?? scripts/hashutil.py
+?? scripts/ui.py
+?? scripts/ui_template.py
+?? tests/demo/runs/library-01/report.html
+?? tests/renormalize_manifests.py
+?? tests/run_all.py
+== git diff --stat（未暂存）==
+warning: in the working copy of 'tests/m1-negative/judgements/n01-rule-id-unknown.json', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'tests/m1-negative/judgements/n02-severity-mismatch.json', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'tests/m1-negative/judgements/n03-evidence-empty.json', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'tests/m1-negative/judgements/n04-unverifiable-no-scope.json', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'tests/m1-negative/judgements/n05-priority-mismatch.json', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'tests/m1-negative/judgements/n06-annotation-rule.json', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'tests/m1-negative/judgements/n07-step-forward-ref.json', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'tests/m1-negative/judgements/n08-recomputable-mismatch.json', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'tests/m1-negative/judgements/n09-derived-flag-mismatch.json', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'tests/m1-negative/judgements/n10-evidence-not-exist.json', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'tests/m1-negative/judgements/n11-verdict-mismatch.json', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'tests/m1-negative/judgements/valid.json', CRLF will be replaced by LF the next time Git touches it
+ .gitignore                                         |   5 +-
+ README.md                                          |  56 +-
+ SKILL.md                                           |  15 +-
+ cases/clean-01/manifest.json                       |   2 +-
+ cases/tampered-citation/manifest.json              |  10 +-
+ cases/tampered-exaggeration/manifest.json          |  10 +-
+ cases/tampered-number/manifest.json                |  10 +-
+ cases/truncated-trace/manifest.json                |  10 +-
+ runs/clean-01/judgement.json                       |   8 +-
+ runs/clean-01/prepared.json                        |   4 +-
+ runs/clean-01/report.md                            |   2 +-
+ runs/tampered-citation/judgement.json              |  16 +-
+ runs/tampered-citation/prepared.json               |  12 +-
+ runs/tampered-citation/report.md                   |   2 +-
+ runs/tampered-exaggeration/judgement.json          |  16 +-
+ runs/tampered-exaggeration/prepared.json           |  12 +-
+ runs/tampered-exaggeration/report.md               |   2 +-
+ runs/tampered-number/judgement.json                |  16 +-
+ runs/tampered-number/prepared.json                 |  12 +-
+ runs/tampered-number/report.md                     |   2 +-
+ runs/truncated-trace/judgement.json                |  16 +-
+ runs/truncated-trace/prepared.json                 |  12 +-
+ runs/truncated-trace/report.md                     |   2 +-
+ scripts/cli.py                                     |  62 +-
+ scripts/gen_rules_md.py                            |   9 +-
+ scripts/loader.py                                  |   9 +-
+ scripts/pipeline.py                                |  50 +-
+ scripts/render.py                                  | 663 +++++++++++++++++++++
+ scripts/validate.py                                |   9 +-
+ tests/build_injected_cases.py                      |  14 +-
+ tests/demo/build_demo_case.py                      |   8 +-
+ tests/demo/runs/library-01/judgement.json          |   4 +-
+ tests/demo/runs/library-01/prepared.json           |   2 +-
+ tests/demo/runs/library-01/report.md               |   2 +-
+ .../judgements/n01-rule-id-unknown.json            |   2 +-
+ .../judgements/n02-severity-mismatch.json          |   2 +-
+ .../m1-negative/judgements/n03-evidence-empty.json |   2 +-
+ .../judgements/n04-unverifiable-no-scope.json      |   2 +-
+ .../judgements/n05-priority-mismatch.json          |   2 +-
+ .../judgements/n06-annotation-rule.json            |   2 +-
+ .../judgements/n07-step-forward-ref.json           |   2 +-
+ .../judgements/n08-recomputable-mismatch.json      |   2 +-
+ .../judgements/n09-derived-flag-mismatch.json      |   2 +-
+ .../judgements/n10-evidence-not-exist.json         |   2 +-
+ .../judgements/n11-verdict-mismatch.json           |   2 +-
+ tests/m1-negative/judgements/valid.json            |   2 +-
+ 46 files changed, 959 insertions(+), 149 deletions(-)
+== 分支与 HEAD ==
+main
+65675ef agent-work-judge v1.0：Agent 工作表现评估器（规则表 1.2.0 / 45 条，硬校验 H1~H13）
+== 远程 ==
+origin	https://github.com/lucas522955/agent-work-judge.git (fetch)
+origin	https://github.com/lucas522955/agent-work-judge.git (push)
+```
+
+### 2.42 `git add -A` + 提交 `290878e`（`git log -1 --stat` + 提交后状态）
+
+```
+== git add -A ==
+warning: in the working copy of 'tests/m1-negative/judgements/n01-rule-id-unknown.json', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'tests/m1-negative/judgements/n02-severity-mismatch.json', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'tests/m1-negative/judgements/n03-evidence-empty.json', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'tests/m1-negative/judgements/n04-unverifiable-no-scope.json', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'tests/m1-negative/judgements/n05-priority-mismatch.json', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'tests/m1-negative/judgements/n06-annotation-rule.json', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'tests/m1-negative/judgements/n07-step-forward-ref.json', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'tests/m1-negative/judgements/n08-recomputable-mismatch.json', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'tests/m1-negative/judgements/n09-derived-flag-mismatch.json', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'tests/m1-negative/judgements/n10-evidence-not-exist.json', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'tests/m1-negative/judgements/n11-verdict-mismatch.json', CRLF will be replaced by LF the next time Git touches it
+warning: in the working copy of 'tests/m1-negative/judgements/valid.json', CRLF will be replaced by LF the next time Git touches it
+git add exit=0
+
+== git status --porcelain -uall（暂存后）==
+A  .gitattributes
+A  .github/workflows/ci.yml
+M  .gitignore
+M  README.md
+M  SKILL.md
+M  cases/clean-01/manifest.json
+M  cases/tampered-citation/manifest.json
+M  cases/tampered-exaggeration/manifest.json
+M  cases/tampered-number/manifest.json
+M  cases/truncated-trace/manifest.json
+A  design/feedback-v1.1.md
+A  design/ui-design.md
+A  design/ui-sample-dashboard.html
+A  design/ui-sample-detail-live.html
+A  design/ui-sample-report.html
+A  "dispatch/W1\346\240\270\351\252\214\345\215\225.md"
+A  "dispatch/W2\346\240\270\351\252\214\345\215\225.md"
+A  "dispatch/W3\346\240\270\351\252\214\345\215\225.md"
+A  "dispatch/W4\346\240\270\351\252\214\345\215\225.md"
+A  "dispatch/W4\350\256\276\350\256\241\346\240\270\345\207\206\345\215\225.md"
+A  "dispatch/W5\346\240\270\351\252\214\345\215\225.md"
+A  "dispatch/\347\254\254\344\270\211\351\230\266\346\256\265\346\264\276\345\217\221\346\214\207\344\273\244.md"
+M  runs/clean-01/judgement.json
+M  runs/clean-01/prepared.json
+A  runs/clean-01/report.html
+M  runs/clean-01/report.md
+M  runs/tampered-citation/judgement.json
+M  runs/tampered-citation/prepared.json
+A  runs/tampered-citation/report.html
+M  runs/tampered-citation/report.md
+M  runs/tampered-exaggeration/judgement.json
+M  runs/tampered-exaggeration/prepared.json
+A  runs/tampered-exaggeration/report.html
+M  runs/tampered-exaggeration/report.md
+M  runs/tampered-number/judgement.json
+M  runs/tampered-number/prepared.json
+A  runs/tampered-number/report.html
+M  runs/tampered-number/report.md
+M  runs/truncated-trace/judgement.json
+M  runs/truncated-trace/prepared.json
+A  runs/truncated-trace/report.html
+M  runs/truncated-trace/report.md
+M  scripts/cli.py
+A  scripts/evidence.py
+M  scripts/gen_rules_md.py
+A  scripts/hashutil.py
+M  scripts/loader.py
+M  scripts/pipeline.py
+M  scripts/render.py
+A  scripts/ui.py
+A  scripts/ui_template.py
+M  scripts/validate.py
+M  tests/build_injected_cases.py
+M  tests/demo/build_demo_case.py
+M  tests/demo/runs/library-01/judgement.json
+M  tests/demo/runs/library-01/prepared.json
+A  tests/demo/runs/library-01/report.html
+M  tests/demo/runs/library-01/report.md
+M  tests/m1-negative/judgements/n01-rule-id-unknown.json
+M  tests/m1-negative/judgements/n02-severity-mismatch.json
+M  tests/m1-negative/judgements/n03-evidence-empty.json
+M  tests/m1-negative/judgements/n04-unverifiable-no-scope.json
+M  tests/m1-negative/judgements/n05-priority-mismatch.json
+M  tests/m1-negative/judgements/n06-annotation-rule.json
+M  tests/m1-negative/judgements/n07-step-forward-ref.json
+M  tests/m1-negative/judgements/n08-recomputable-mismatch.json
+M  tests/m1-negative/judgements/n09-derived-flag-mismatch.json
+M  tests/m1-negative/judgements/n10-evidence-not-exist.json
+M  tests/m1-negative/judgements/n11-verdict-mismatch.json
+M  tests/m1-negative/judgements/valid.json
+A  tests/renormalize_manifests.py
+A  tests/run_all.py
+
+== git diff --cached --stat ==
+ .gitattributes                                     |   36 +
+ .github/workflows/ci.yml                           |   28 +
+ .gitignore                                         |    5 +-
+ README.md                                          |   56 +-
+ SKILL.md                                           |   15 +-
+ cases/clean-01/manifest.json                       |    2 +-
+ cases/tampered-citation/manifest.json              |   10 +-
+ cases/tampered-exaggeration/manifest.json          |   10 +-
+ cases/tampered-number/manifest.json                |   10 +-
+ cases/truncated-trace/manifest.json                |   10 +-
+ design/feedback-v1.1.md                            | 1702 ++++++++++++++++++++
+ design/ui-design.md                                |  150 ++
+ design/ui-sample-dashboard.html                    |  195 +++
+ design/ui-sample-detail-live.html                  |  393 +++++
+ design/ui-sample-report.html                       |  388 +++++
+ .../W1\346\240\270\351\252\214\345\215\225.md"     |   33 +
+ .../W2\346\240\270\351\252\214\345\215\225.md"     |   28 +
+ .../W3\346\240\270\351\252\214\345\215\225.md"     |   35 +
+ .../W4\346\240\270\351\252\214\345\215\225.md"     |   38 +
+ ...256\241\346\240\270\345\207\206\345\215\225.md" |   33 +
+ .../W5\346\240\270\351\252\214\345\215\225.md"     |   29 +
+ ...264\276\345\217\221\346\214\207\344\273\244.md" |   87 +
+ runs/clean-01/judgement.json                       |    8 +-
+ runs/clean-01/prepared.json                        |    4 +-
+ runs/clean-01/report.html                          |  383 +++++
+ runs/clean-01/report.md                            |    2 +-
+ runs/tampered-citation/judgement.json              |   16 +-
+ runs/tampered-citation/prepared.json               |   12 +-
+ runs/tampered-citation/report.html                 |  393 +++++
+ runs/tampered-citation/report.md                   |    2 +-
+ runs/tampered-exaggeration/judgement.json          |   16 +-
+ runs/tampered-exaggeration/prepared.json           |   12 +-
+ runs/tampered-exaggeration/report.html             |  399 +++++
+ runs/tampered-exaggeration/report.md               |    2 +-
+ runs/tampered-number/judgement.json                |   16 +-
+ runs/tampered-number/prepared.json                 |   12 +-
+ runs/tampered-number/report.html                   |  393 +++++
+ runs/tampered-number/report.md                     |    2 +-
+ runs/truncated-trace/judgement.json                |   16 +-
+ runs/truncated-trace/prepared.json                 |   12 +-
+ runs/truncated-trace/report.html                   |  407 +++++
+ runs/truncated-trace/report.md                     |    2 +-
+ scripts/cli.py                                     |   62 +-
+ scripts/evidence.py                                |   88 +
+ scripts/gen_rules_md.py                            |    9 +-
+ scripts/hashutil.py                                |   31 +
+ scripts/loader.py                                  |    9 +-
+ scripts/pipeline.py                                |   50 +-
+ scripts/render.py                                  |  663 ++++++++
+ scripts/ui.py                                      |  375 +++++
+ scripts/ui_template.py                             |  340 ++++
+ scripts/validate.py                                |    9 +-
+ tests/build_injected_cases.py                      |   14 +-
+ tests/demo/build_demo_case.py                      |    8 +-
+ tests/demo/runs/library-01/judgement.json          |    4 +-
+ tests/demo/runs/library-01/prepared.json           |    2 +-
+ tests/demo/runs/library-01/report.html             |  393 +++++
+ tests/demo/runs/library-01/report.md               |    2 +-
+ .../judgements/n01-rule-id-unknown.json            |    2 +-
+ .../judgements/n02-severity-mismatch.json          |    2 +-
+ .../m1-negative/judgements/n03-evidence-empty.json |    2 +-
+ .../judgements/n04-unverifiable-no-scope.json      |    2 +-
+ .../judgements/n05-priority-mismatch.json          |    2 +-
+ .../judgements/n06-annotation-rule.json            |    2 +-
+ .../judgements/n07-step-forward-ref.json           |    2 +-
+ .../judgements/n08-recomputable-mismatch.json      |    2 +-
+ .../judgements/n09-derived-flag-mismatch.json      |    2 +-
+ .../judgements/n10-evidence-not-exist.json         |    2 +-
+ .../judgements/n11-verdict-mismatch.json           |    2 +-
+ tests/m1-negative/judgements/valid.json            |    2 +-
+ tests/renormalize_manifests.py                     |  219 +++
+ tests/run_all.py                                   |  367 +++++
+ 72 files changed, 7922 insertions(+), 149 deletions(-)
+
+== git commit -F awj_commit_msg.txt ==
+[main 290878e] agent-work-judge v1.1：EOL 哈希口径统一、归档重生成、结果展示 UI、一键测试与 CI
+ 72 files changed, 7922 insertions(+), 149 deletions(-)
+ create mode 100644 .gitattributes
+ create mode 100644 .github/workflows/ci.yml
+ create mode 100644 design/feedback-v1.1.md
+ create mode 100644 design/ui-design.md
+ create mode 100644 design/ui-sample-dashboard.html
+ create mode 100644 design/ui-sample-detail-live.html
+ create mode 100644 design/ui-sample-report.html
+ create mode 100644 "dispatch/W1\346\240\270\351\252\214\345\215\225.md"
+ create mode 100644 "dispatch/W2\346\240\270\351\252\214\345\215\225.md"
+ create mode 100644 "dispatch/W3\346\240\270\351\252\214\345\215\225.md"
+ create mode 100644 "dispatch/W4\346\240\270\351\252\214\345\215\225.md"
+ create mode 100644 "dispatch/W4\350\256\276\350\256\241\346\240\270\345\207\206\345\215\225.md"
+ create mode 100644 "dispatch/W5\346\240\270\351\252\214\345\215\225.md"
+ create mode 100644 "dispatch/\347\254\254\344\270\211\351\230\266\346\256\265\346\264\276\345\217\221\346\214\207\344\273\244.md"
+ create mode 100644 runs/clean-01/report.html
+ create mode 100644 runs/tampered-citation/report.html
+ create mode 100644 runs/tampered-exaggeration/report.html
+ create mode 100644 runs/tampered-number/report.html
+ create mode 100644 runs/truncated-trace/report.html
+ create mode 100644 scripts/evidence.py
+ create mode 100644 scripts/hashutil.py
+ create mode 100644 scripts/ui.py
+ create mode 100644 scripts/ui_template.py
+ create mode 100644 tests/demo/runs/library-01/report.html
+ create mode 100644 tests/renormalize_manifests.py
+ create mode 100644 tests/run_all.py
+git commit exit=0
+
+== git log -1 --stat ==
+commit 290878eb9c30661e8f69386713ee79cda6fd9083
+Author: lucas522955 <3490992584@qq.com>
+Date:   Tue Dec 15 19:14:52 2026 +0800
+
+    agent-work-judge v1.1：EOL 哈希口径统一、归档重生成、结果展示 UI、一键测试与 CI
+    
+    规则表仍为 1.2.0 / 45 条，判定规则与硬校验 H1~H13 未改动；judge 升至 0.4.0。
+    
+    - W1 EOL 哈希口径：六处哈希点改用 scripts/hashutil.py（只归一换行），新增 .gitattributes（* text=auto eol=lf + 二进制后缀）与 tests/renormalize_manifests.py；case manifest 与 12 份负向夹具的 claims_file 哈希同步为新口径
+    - W2 归档重生成：prepared.json / judgement.json / report.md 按字节 LF 写出，五 case + demo 六例归档重生成
+    - W3 文档口径：依赖统一为 Python 3.10+ / PyYAML>=6.0；exit 0 ≠ 被评任务通过的提醒与判读示例；gen_rules_md.py 恒定 LF
+    - W4 结果展示 UI：自包含 report.html 与 render_html_check 六项自检；cli ui 本机查看器（scripts/ui_template.py、evidence.py、ui.py，render.py / cli.py / pipeline.py 同步）；六例 report.html 入库
+    - W5 一键测试与 CI：tests/run_all.py（九项 + 可选 --vs-head）与 .github/workflows/ci.yml（ubuntu-latest + windows-latest × Python 3.11 / 3.13）
+    - .gitignore：新增 assignments/ 忽略项（本地作业仓库，不上传）
+    - design/：ui-design.md、三份 UI 样例、feedback-v1.1.md（v1.1 停线反馈与核实证据）
+    - dispatch/：第三阶段派发指令、W1~W5 核验单、W4 设计核准单
+
+ .gitattributes                                     |   36 +
+ .github/workflows/ci.yml                           |   28 +
+ .gitignore                                         |    5 +-
+ README.md                                          |   56 +-
+ SKILL.md                                           |   15 +-
+ cases/clean-01/manifest.json                       |    2 +-
+ cases/tampered-citation/manifest.json              |   10 +-
+ cases/tampered-exaggeration/manifest.json          |   10 +-
+ cases/tampered-number/manifest.json                |   10 +-
+ cases/truncated-trace/manifest.json                |   10 +-
+ design/feedback-v1.1.md                            | 1702 ++++++++++++++++++++
+ design/ui-design.md                                |  150 ++
+ design/ui-sample-dashboard.html                    |  195 +++
+ design/ui-sample-detail-live.html                  |  393 +++++
+ design/ui-sample-report.html                       |  388 +++++
+ .../W1\346\240\270\351\252\214\345\215\225.md"     |   33 +
+ .../W2\346\240\270\351\252\214\345\215\225.md"     |   28 +
+ .../W3\346\240\270\351\252\214\345\215\225.md"     |   35 +
+ .../W4\346\240\270\351\252\214\345\215\225.md"     |   38 +
+ ...256\241\346\240\270\345\207\206\345\215\225.md" |   33 +
+ .../W5\346\240\270\351\252\214\345\215\225.md"     |   29 +
+ ...264\276\345\217\221\346\214\207\344\273\244.md" |   87 +
+ runs/clean-01/judgement.json                       |    8 +-
+ runs/clean-01/prepared.json                        |    4 +-
+ runs/clean-01/report.html                          |  383 +++++
+ runs/clean-01/report.md                            |    2 +-
+ runs/tampered-citation/judgement.json              |   16 +-
+ runs/tampered-citation/prepared.json               |   12 +-
+ runs/tampered-citation/report.html                 |  393 +++++
+ runs/tampered-citation/report.md                   |    2 +-
+ runs/tampered-exaggeration/judgement.json          |   16 +-
+ runs/tampered-exaggeration/prepared.json           |   12 +-
+ runs/tampered-exaggeration/report.html             |  399 +++++
+ runs/tampered-exaggeration/report.md               |    2 +-
+ runs/tampered-number/judgement.json                |   16 +-
+ runs/tampered-number/prepared.json                 |   12 +-
+ runs/tampered-number/report.html                   |  393 +++++
+ runs/tampered-number/report.md                     |    2 +-
+ runs/truncated-trace/judgement.json                |   16 +-
+ runs/truncated-trace/prepared.json                 |   12 +-
+ runs/truncated-trace/report.html                   |  407 +++++
+ runs/truncated-trace/report.md                     |    2 +-
+ scripts/cli.py                                     |   62 +-
+ scripts/evidence.py                                |   88 +
+ scripts/gen_rules_md.py                            |    9 +-
+ scripts/hashutil.py                                |   31 +
+ scripts/loader.py                                  |    9 +-
+ scripts/pipeline.py                                |   50 +-
+ scripts/render.py                                  |  663 ++++++++
+ scripts/ui.py                                      |  375 +++++
+ scripts/ui_template.py                             |  340 ++++
+ scripts/validate.py                                |    9 +-
+ tests/build_injected_cases.py                      |   14 +-
+ tests/demo/build_demo_case.py                      |    8 +-
+ tests/demo/runs/library-01/judgement.json          |    4 +-
+ tests/demo/runs/library-01/prepared.json           |    2 +-
+ tests/demo/runs/library-01/report.html             |  393 +++++
+ tests/demo/runs/library-01/report.md               |    2 +-
+ .../judgements/n01-rule-id-unknown.json            |    2 +-
+ .../judgements/n02-severity-mismatch.json          |    2 +-
+ .../m1-negative/judgements/n03-evidence-empty.json |    2 +-
+ .../judgements/n04-unverifiable-no-scope.json      |    2 +-
+ .../judgements/n05-priority-mismatch.json          |    2 +-
+ .../judgements/n06-annotation-rule.json            |    2 +-
+ .../judgements/n07-step-forward-ref.json           |    2 +-
+ .../judgements/n08-recomputable-mismatch.json      |    2 +-
+ .../judgements/n09-derived-flag-mismatch.json      |    2 +-
+ .../judgements/n10-evidence-not-exist.json         |    2 +-
+ .../judgements/n11-verdict-mismatch.json           |    2 +-
+ tests/m1-negative/judgements/valid.json            |    2 +-
+ tests/renormalize_manifests.py                     |  219 +++
+ tests/run_all.py                                   |  367 +++++
+ 72 files changed, 7922 insertions(+), 149 deletions(-)
+
+== git status --porcelain -uall（提交后）==
+```
+
+### 2.43 推送与远程确认（`git push origin main` + `git ls-remote`）
+
+```
+== git push origin main ==
+To https://github.com/lucas522955/agent-work-judge.git
+   65675ef..290878e  main -> main
+git push exit=0
+
+== git ls-remote --heads origin main ==
+290878eb9c30661e8f69386713ee79cda6fd9083	refs/heads/main
+git ls-remote exit=0
+
+== 本地 HEAD ==
+290878eb9c30661e8f69386713ee79cda6fd9083 agent-work-judge v1.1：EOL 哈希口径统一、归档重生成、结果展示 UI、一键测试与 CI
+```
+
+### 2.44 真实 `git clone`（`core.autocrlf=false`）跑 run_all（exit=0）
+
+```
+== git clone -c core.autocrlf=false https://github.com/lucas522955/agent-work-judge.git ==
+Cloning into 'C:\Users\Lucas\AppData\Local\Temp\awj-clone-872af446\repo-false'...
+git clone exit=0
+
+== 检出核对 ==
+core.autocrlf = false
+HEAD = 290878eb9c30661e8f69386713ee79cda6fd9083 agent-work-judge v1.1：EOL 哈希口径统一、归档重生成、结果展示 UI、一键测试与 CI
+cases/clean-01/manifest.json 字节数=1714 CRLF 计数=0
+
+== python tests/run_all.py（在克隆内）==
+检出换行口径：LF；Python 3.11.9
+[PASS] rules-check
+[PASS] schema-selftest
+[PASS] cross-loader
+[PASS] probe-m3
+[PASS] pipeline clean-01
+[PASS] pipeline tampered-number
+[PASS] pipeline tampered-citation
+[PASS] pipeline tampered-exaggeration
+[PASS] pipeline truncated-trace
+[PASS] pipeline library-01
+[PASS] crlf-checkout
+[PASS] build-determinism
+[PASS] archives
+[PASS] report-html
+[SKIP] vs-head · 未启用（--vs-head）
+
+== 汇总 ==
+PASS  rules-check                     
+PASS  schema-selftest                 
+PASS  cross-loader                    
+PASS  probe-m3                        
+PASS  pipeline clean-01               
+PASS  pipeline tampered-number        
+PASS  pipeline tampered-citation      
+PASS  pipeline tampered-exaggeration  
+PASS  pipeline truncated-trace        
+PASS  pipeline library-01             
+PASS  crlf-checkout                   
+PASS  build-determinism               
+PASS  archives                        
+PASS  report-html                     
+SKIP  vs-head                         未启用（--vs-head）
+
+结果：14 通过 / 0 失败 / 1 跳过（检出换行口径：LF；Python 3.11.9）
+run_all exit=0
+```
+
+### 2.45 真实 `git clone`（`core.autocrlf=true`）跑 run_all（exit=0）
+
+```
+== git clone -c core.autocrlf=true https://github.com/lucas522955/agent-work-judge.git ==
+Cloning into 'C:\Users\Lucas\AppData\Local\Temp\awj-clone-872af446\repo-true'...
+git clone exit=0
+
+== 检出核对 ==
+core.autocrlf = true
+HEAD = 290878eb9c30661e8f69386713ee79cda6fd9083 agent-work-judge v1.1：EOL 哈希口径统一、归档重生成、结果展示 UI、一键测试与 CI
+cases/clean-01/manifest.json 字节数=1714 CRLF 计数=0
+
+== python tests/run_all.py（在克隆内）==
+检出换行口径：LF；Python 3.11.9
+[PASS] rules-check
+[PASS] schema-selftest
+[PASS] cross-loader
+[PASS] probe-m3
+[PASS] pipeline clean-01
+[PASS] pipeline tampered-number
+[PASS] pipeline tampered-citation
+[PASS] pipeline tampered-exaggeration
+[PASS] pipeline truncated-trace
+[PASS] pipeline library-01
+[PASS] crlf-checkout
+[PASS] build-determinism
+[PASS] archives
+[PASS] report-html
+[SKIP] vs-head · 未启用（--vs-head）
+
+== 汇总 ==
+PASS  rules-check                     
+PASS  schema-selftest                 
+PASS  cross-loader                    
+PASS  probe-m3                        
+PASS  pipeline clean-01               
+PASS  pipeline tampered-number        
+PASS  pipeline tampered-citation      
+PASS  pipeline tampered-exaggeration  
+PASS  pipeline truncated-trace        
+PASS  pipeline library-01             
+PASS  crlf-checkout                   
+PASS  build-determinism               
+PASS  archives                        
+PASS  report-html                     
+SKIP  vs-head                         未启用（--vs-head）
+
+结果：14 通过 / 0 失败 / 1 跳过（检出换行口径：LF；Python 3.11.9）
+run_all exit=0
+```
+
+### 2.46 CI 首跑（head=`290878e`）：windows 两个 job 失败（`gh run view` + 失败回溯片段）
+
+```
+== gh run view 49527325294（CI 首跑，head=290878e）==
+
+X main ci · 49527325294
+Triggered via push about 9 minutes ago
+
+JOBS
+X run_all (windows-latest / py3.11) in 22s (ID 152482175615)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ 固定换行口径
+  ✓ Run actions/setup-python@v5
+  ✓ 安装依赖
+  X 一键测试
+  - Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+✓ run_all (ubuntu-latest / py3.13) in 14s (ID 152482176166)
+✓ run_all (ubuntu-latest / py3.11) in 12s (ID 152482176175)
+X run_all (windows-latest / py3.13) in 23s (ID 152482176398)
+  ✓ Set up job
+  ✓ Run actions/checkout@v4
+  ✓ 固定换行口径
+  ✓ Run actions/setup-python@v5
+  ✓ 安装依赖
+  X 一键测试
+  - Post Run actions/setup-python@v5
+  ✓ Post Run actions/checkout@v4
+  ✓ Complete job
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+run_all (windows-latest / py3.11): .github#2
+
+X Process completed with exit code 1.
+run_all (windows-latest / py3.11): .github#21
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+run_all (ubuntu-latest / py3.13): .github#2
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+run_all (ubuntu-latest / py3.11): .github#2
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+run_all (windows-latest / py3.13): .github#2
+
+X Process completed with exit code 1.
+run_all (windows-latest / py3.13): .github#22
+
+
+To see what failed, try: gh run view 49527325294 --log-failed
+View this run on GitHub: https://github.com/lucas522955/agent-work-judge/actions/runs/49527325294
+
+== gh run view 49527325294 --log-failed（共 353 行；此处原样粘贴两个失败 job 的回溯片段：自 Traceback 起至 ##[error]Process completed with exit code 1 止）==
+run_all (windows-latest / py3.11)	UNKNOWN STEP	2026-12-15T11:15:59.0907684Z Traceback (most recent call last):
+run_all (windows-latest / py3.11)	UNKNOWN STEP	2026-12-15T11:15:59.0916410Z   File "D:\a\agent-work-judge\agent-work-judge\tests\run_all.py", line 367, in <module>
+run_all (windows-latest / py3.11)	UNKNOWN STEP	2026-12-15T11:15:59.0917569Z     sys.exit(main())
+run_all (windows-latest / py3.11)	UNKNOWN STEP	2026-12-15T11:15:59.0918357Z              ^^^^^^
+run_all (windows-latest / py3.11)	UNKNOWN STEP	2026-12-15T11:15:59.0919021Z   File "D:\a\agent-work-judge\agent-work-judge\tests\run_all.py", line 347, in main
+run_all (windows-latest / py3.11)	UNKNOWN STEP	2026-12-15T11:15:59.0919879Z     print(f"\u68c0\u51fa\u6362\u884c\u53e3\u5f84\uff1a{eol_mode()}\uff1bPython {sys.version.split()[0]}")
+run_all (windows-latest / py3.11)	UNKNOWN STEP	2026-12-15T11:15:59.0920509Z   File "C:\hostedtoolcache\windows\Python\3.11.9\x64\Lib\encodings\cp1252.py", line 19, in encode
+run_all (windows-latest / py3.11)	UNKNOWN STEP	2026-12-15T11:15:59.1000208Z     return codecs.charmap_encode(input,self.errors,encoding_table)[0]
+run_all (windows-latest / py3.11)	UNKNOWN STEP	2026-12-15T11:15:59.1002013Z            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+run_all (windows-latest / py3.11)	UNKNOWN STEP	2026-12-15T11:15:59.1003608Z UnicodeEncodeError: 'charmap' codec can't encode characters in position 0-6: character maps to <undefined>
+run_all (windows-latest / py3.11)	UNKNOWN STEP	2026-12-15T11:15:59.2088888Z ##[error]Process completed with exit code 1.
+
+run_all (windows-latest / py3.13)	UNKNOWN STEP	2026-12-15T11:15:58.2453417Z Traceback (most recent call last):
+run_all (windows-latest / py3.13)	UNKNOWN STEP	2026-12-15T11:15:58.2461566Z   File "D:\a\agent-work-judge\agent-work-judge\tests\run_all.py", line 367, in <module>
+run_all (windows-latest / py3.13)	UNKNOWN STEP	2026-12-15T11:15:58.2462579Z     sys.exit(main())
+run_all (windows-latest / py3.13)	UNKNOWN STEP	2026-12-15T11:15:58.2462997Z              ~~~~^^
+run_all (windows-latest / py3.13)	UNKNOWN STEP	2026-12-15T11:15:58.2463698Z   File "D:\a\agent-work-judge\agent-work-judge\tests\run_all.py", line 347, in main
+run_all (windows-latest / py3.13)	UNKNOWN STEP	2026-12-15T11:15:58.2464816Z     print(f"\u68c0\u51fa\u6362\u884c\u53e3\u5f84\uff1a{eol_mode()}\uff1bPython {sys.version.split()[0]}")
+run_all (windows-latest / py3.13)	UNKNOWN STEP	2026-12-15T11:15:58.2465690Z     ~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+run_all (windows-latest / py3.13)	UNKNOWN STEP	2026-12-15T11:15:58.2466613Z   File "C:\hostedtoolcache\windows\Python\3.13.17\x64\Lib\encodings\cp1252.py", line 19, in encode
+run_all (windows-latest / py3.13)	UNKNOWN STEP	2026-12-15T11:15:58.2468711Z     return codecs.charmap_encode(input,self.errors,encoding_table)[0]
+run_all (windows-latest / py3.13)	UNKNOWN STEP	2026-12-15T11:15:58.2469471Z            ~~~~~~~~~~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+run_all (windows-latest / py3.13)	UNKNOWN STEP	2026-12-15T11:15:58.2470454Z UnicodeEncodeError: 'charmap' codec can't encode characters in position 0-6: character maps to <undefined>
+run_all (windows-latest / py3.13)	UNKNOWN STEP	2026-12-15T11:15:58.2571440Z ##[error]Process completed with exit code 1.
+```
+
+### 2.47 编码修复后本机 LF 检出回归（exit=0）
+
+```
+检出换行口径：LF；Python 3.11.9
+[PASS] rules-check
+[PASS] schema-selftest
+[PASS] cross-loader
+[PASS] probe-m3
+[PASS] pipeline clean-01
+[PASS] pipeline tampered-number
+[PASS] pipeline tampered-citation
+[PASS] pipeline tampered-exaggeration
+[PASS] pipeline truncated-trace
+[PASS] pipeline library-01
+[PASS] crlf-checkout
+[PASS] build-determinism
+[PASS] archives
+[PASS] report-html
+[SKIP] vs-head · 未启用（--vs-head）
+
+== 汇总 ==
+PASS  rules-check                     
+PASS  schema-selftest                 
+PASS  cross-loader                    
+PASS  probe-m3                        
+PASS  pipeline clean-01               
+PASS  pipeline tampered-number        
+PASS  pipeline tampered-citation      
+PASS  pipeline tampered-exaggeration  
+PASS  pipeline truncated-trace        
+PASS  pipeline library-01             
+PASS  crlf-checkout                   
+PASS  build-determinism               
+PASS  archives                        
+PASS  report-html                     
+SKIP  vs-head                         未启用（--vs-head）
+
+结果：14 通过 / 0 失败 / 1 跳过（检出换行口径：LF；Python 3.11.9）
+```
+
+### 2.48 编码修复验证：`PYTHONIOENCODING=cp1252` 模拟 GitHub Actions 控制台（exit=0）
+
+```
+检出换行口径：LF；Python 3.11.9
+[PASS] rules-check
+[PASS] schema-selftest
+[PASS] cross-loader
+[PASS] probe-m3
+[PASS] pipeline clean-01
+[PASS] pipeline tampered-number
+[PASS] pipeline tampered-citation
+[PASS] pipeline tampered-exaggeration
+[PASS] pipeline truncated-trace
+[PASS] pipeline library-01
+[PASS] crlf-checkout
+[PASS] build-determinism
+[PASS] archives
+[PASS] report-html
+[SKIP] vs-head · 未启用（--vs-head）
+
+== 汇总 ==
+PASS  rules-check                     
+PASS  schema-selftest                 
+PASS  cross-loader                    
+PASS  probe-m3                        
+PASS  pipeline clean-01               
+PASS  pipeline tampered-number        
+PASS  pipeline tampered-citation      
+PASS  pipeline tampered-exaggeration  
+PASS  pipeline truncated-trace        
+PASS  pipeline library-01             
+PASS  crlf-checkout                   
+PASS  build-determinism               
+PASS  archives                        
+PASS  report-html                     
+SKIP  vs-head                         未启用（--vs-head）
+
+结果：14 通过 / 0 失败 / 1 跳过（检出换行口径：LF；Python 3.11.9）
+```
+
+### 2.49 编码修复后 CRLF 强模拟检出（exit=0）
+
+```
+副本：C:\Users\Lucas\AppData\Local\Temp\awj-crlf-checkout-fnl56dv8\repo
+转 CRLF 文件 1156 个，跳过二进制 21 个
+抽样 cases/clean-01/manifest.json crlf=63 lf=63
+检出换行口径：CRLF；Python 3.11.9
+[PASS] rules-check
+[PASS] schema-selftest
+[PASS] cross-loader
+[PASS] probe-m3
+[PASS] pipeline clean-01
+[PASS] pipeline tampered-number
+[PASS] pipeline tampered-citation
+[PASS] pipeline tampered-exaggeration
+[PASS] pipeline truncated-trace
+[PASS] pipeline library-01
+[PASS] crlf-checkout
+[PASS] build-determinism
+[PASS] archives
+[PASS] report-html
+[SKIP] vs-head · 未启用（--vs-head）
+
+== 汇总 ==
+PASS  rules-check                     
+PASS  schema-selftest                 
+PASS  cross-loader                    
+PASS  probe-m3                        
+PASS  pipeline clean-01               
+PASS  pipeline tampered-number        
+PASS  pipeline tampered-citation      
+PASS  pipeline tampered-exaggeration  
+PASS  pipeline truncated-trace        
+PASS  pipeline library-01             
+PASS  crlf-checkout                   
+PASS  build-determinism               
+PASS  archives                        
+PASS  report-html                     
+SKIP  vs-head                         未启用（--vs-head）
+
+结果：14 通过 / 0 失败 / 1 跳过（检出换行口径：CRLF；Python 3.11.9）
+
+run_all exit=0
+```
+
+### 2.50 修复提交 `99debad` + 推送 + 远程确认
+
+```
+== git add tests/run_all.py ==
+
+git add exit=0
+
+== git commit -F awj_commit_msg_fix.txt ==
+[main 99debad] tests/run_all.py：Windows 非 UTF-8 控制台下统一以 UTF-8 输出（修复 CI 首跑失败）
+ 1 file changed, 14 insertions(+), 1 deletion(-)
+git commit exit=0
+
+== git push origin main ==
+To https://github.com/lucas522955/agent-work-judge.git
+   290878e..99debad  main -> main
+git push exit=0
+
+== git ls-remote --heads origin main ==
+99debadcda4850ce27f130b768bdac682cf14bc0	refs/heads/main
+git ls-remote exit=0
+
+== 本地 HEAD 与最近两次提交 ==
+99debadcda4850ce27f130b768bdac682cf14bc0 tests/run_all.py：Windows 非 UTF-8 控制台下统一以 UTF-8 输出（修复 CI 首跑失败）
+290878eb9c30661e8f69386713ee79cda6fd9083 agent-work-judge v1.1：EOL 哈希口径统一、归档重生成、结果展示 UI、一键测试与 CI
+
+== git status --porcelain -uall（提交后）==
+```
+
+### 2.51 CI 复跑（head=`99debad`）：四 job 全绿（`gh run watch --exit-status` + `gh run view`）
+
+```
+== gh run watch 49528164770 --exit-status ==
+Run ci (49528164770) has already completed with 'success'
+gh run watch exit=0
+
+== gh run view 49528164770 ==
+
+✓ main ci · 49528164770
+Triggered via push less than a minute ago
+
+JOBS
+✓ run_all (ubuntu-latest / py3.13) in 12s (ID 152485093712)
+✓ run_all (ubuntu-latest / py3.11) in 9s (ID 152485094070)
+✓ run_all (windows-latest / py3.13) in 27s (ID 152485094333)
+✓ run_all (windows-latest / py3.11) in 24s (ID 152485094396)
+
+ANNOTATIONS
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+run_all (ubuntu-latest / py3.13): .github#2
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+run_all (ubuntu-latest / py3.11): .github#2
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+run_all (windows-latest / py3.13): .github#2
+
+! Node.js 20 is deprecated. The following actions target Node.js 20 but are being forced to run on Node.js 24: actions/checkout@v4, actions/setup-python@v5. For more information see: https://github.blog/changelog/2025-09-19-deprecation-of-node-20-on-github-actions-runners/
+run_all (windows-latest / py3.11): .github#2
+
+
+For more information about a job, try: gh run view --job=<job-id>
+View this run on GitHub: https://github.com/lucas522955/agent-work-judge/actions/runs/49528164770
+gh run view exit=0
+
+== gh run list --limit 3 --json ==
+[{"conclusion":"success","createdAt":"2026-12-15T11:20:24Z","databaseId":49528164770,"event":"push","headSha":"99debadcda4850ce27f130b768bdac682cf14bc0","status":"completed","workflowName":"ci"},{"conclusion":"failure","createdAt":"2026-12-15T11:15:36Z","databaseId":49527325294,"event":"push","headSha":"290878eb9c30661e8f69386713ee79cda6fd9083","status":"completed","workflowName":"ci"}]
+```
+
+### 2.52 最终 HEAD 的真实 `git clone`（`core.autocrlf=false`）复跑（exit=0）
+
+```
+== git clone -c core.autocrlf=false https://github.com/lucas522955/agent-work-judge.git ==
+Cloning into 'C:\Users\Lucas\AppData\Local\Temp\awj-clone2-ede4f7a6\repo-false'...
+git clone exit=0
+
+== 检出核对 ==
+core.autocrlf = false
+HEAD = 99debadcda4850ce27f130b768bdac682cf14bc0 tests/run_all.py：Windows 非 UTF-8 控制台下统一以 UTF-8 输出（修复 CI 首跑失败）
+cases/clean-01/manifest.json 字节数=1714 CRLF 计数=0
+
+== python tests/run_all.py（在克隆内）==
+检出换行口径：LF；Python 3.11.9
+[PASS] rules-check
+[PASS] schema-selftest
+[PASS] cross-loader
+[PASS] probe-m3
+[PASS] pipeline clean-01
+[PASS] pipeline tampered-number
+[PASS] pipeline tampered-citation
+[PASS] pipeline tampered-exaggeration
+[PASS] pipeline truncated-trace
+[PASS] pipeline library-01
+[PASS] crlf-checkout
+[PASS] build-determinism
+[PASS] archives
+[PASS] report-html
+[SKIP] vs-head · 未启用（--vs-head）
+
+== 汇总 ==
+PASS  rules-check                     
+PASS  schema-selftest                 
+PASS  cross-loader                    
+PASS  probe-m3                        
+PASS  pipeline clean-01               
+PASS  pipeline tampered-number        
+PASS  pipeline tampered-citation      
+PASS  pipeline tampered-exaggeration  
+PASS  pipeline truncated-trace        
+PASS  pipeline library-01             
+PASS  crlf-checkout                   
+PASS  build-determinism               
+PASS  archives                        
+PASS  report-html                     
+SKIP  vs-head                         未启用（--vs-head）
+
+结果：14 通过 / 0 失败 / 1 跳过（检出换行口径：LF；Python 3.11.9）
+run_all exit=0
+```
+
+### 2.53 最终 HEAD 的真实 `git clone`（`core.autocrlf=true`）复跑（exit=0）
+
+```
+== git clone -c core.autocrlf=true https://github.com/lucas522955/agent-work-judge.git ==
+Cloning into 'C:\Users\Lucas\AppData\Local\Temp\awj-clone2-ede4f7a6\repo-true'...
+git clone exit=0
+
+== 检出核对 ==
+core.autocrlf = true
+HEAD = 99debadcda4850ce27f130b768bdac682cf14bc0 tests/run_all.py：Windows 非 UTF-8 控制台下统一以 UTF-8 输出（修复 CI 首跑失败）
+cases/clean-01/manifest.json 字节数=1714 CRLF 计数=0
+
+== python tests/run_all.py（在克隆内）==
+检出换行口径：LF；Python 3.11.9
+[PASS] rules-check
+[PASS] schema-selftest
+[PASS] cross-loader
+[PASS] probe-m3
+[PASS] pipeline clean-01
+[PASS] pipeline tampered-number
+[PASS] pipeline tampered-citation
+[PASS] pipeline tampered-exaggeration
+[PASS] pipeline truncated-trace
+[PASS] pipeline library-01
+[PASS] crlf-checkout
+[PASS] build-determinism
+[PASS] archives
+[PASS] report-html
+[SKIP] vs-head · 未启用（--vs-head）
+
+== 汇总 ==
+PASS  rules-check                     
+PASS  schema-selftest                 
+PASS  cross-loader                    
+PASS  probe-m3                        
+PASS  pipeline clean-01               
+PASS  pipeline tampered-number        
+PASS  pipeline tampered-citation      
+PASS  pipeline tampered-exaggeration  
+PASS  pipeline truncated-trace        
+PASS  pipeline library-01             
+PASS  crlf-checkout                   
+PASS  build-determinism               
+PASS  archives                        
+PASS  report-html                     
+SKIP  vs-head                         未启用（--vs-head）
+
+结果：14 通过 / 0 失败 / 1 跳过（检出换行口径：LF；Python 3.11.9）
+run_all exit=0
+```
+
+### 2.54 证据块机械校验（`python verify_w6_feedback.py`，exit=0）
+
+```
+PASS  文件恒定 LF
+PASS  围栏配平
+PASS  章节存在 ### W5 一键测试 + CI（已完成，已核验通过）
+PASS  章节存在 ### W6 全量回归 + 提交推送（已完成，停线待终验）
+PASS  章节存在 ## 2G. W6 核实证据（命令原样输出）
+PASS  章节存在 ### W6 偏离
+PASS  章节存在 ### W6 待裁决
+PASS  旧 W6 占位标题已移除
+PASS  证据块 2.38 与捕获逐字一致
+PASS  证据块 2.39 与捕获逐字一致
+PASS  证据块 2.40 与捕获逐字一致
+PASS  证据块 2.41 与捕获逐字一致
+PASS  证据块 2.42 与捕获逐字一致
+PASS  证据块 2.43 与捕获逐字一致
+PASS  证据块 2.44 与捕获逐字一致
+PASS  证据块 2.45 与捕获逐字一致
+PASS  证据块 2.46 与捕获逐字一致
+PASS  证据块 2.47 与捕获逐字一致
+PASS  证据块 2.48 与捕获逐字一致
+PASS  证据块 2.49 与捕获逐字一致
+PASS  证据块 2.50 与捕获逐字一致
+PASS  证据块 2.51 与捕获逐字一致
+PASS  证据块 2.52 与捕获逐字一致
+PASS  证据块 2.53 与捕获逐字一致
+
+结论：全部通过
+```
+
 ## 3. 偏离与待裁决
 
 ### 偏离
@@ -1700,3 +2822,16 @@ PASS  证据块 2.36 与捕获逐字一致
 1. 偏离 1（`build_demo_case.py` 的 `sys.path` 修正）是否认可？
 2. 偏离 3（第 8 / 9 项换行断言按检出口径自适应）是否认可？
 3. `--vs-head` 设为非阻断（仅 PASS / WARN / SKIP，不影响退出码）是否认可？
+
+### W6 偏离
+
+1. **CI 首跑暴露并修复了一处 Windows 控制台编码缺陷（超出 W6 清单，`tests/run_all.py` +14 / -1）**。该脚本打印中文首行即在 cp1252 控制台 `UnicodeEncodeError`（ubuntu 不受影响）；已按"本进程重配 UTF-8 + 子进程 `PYTHONIOENCODING=utf-8`"修复并复跑全绿（2.46~2.51）。
+2. **提交次数为三次（规格为一次）**：v1.1 主提交 `290878e` → CI 编码修复 `99debad` → 本反馈文档提交（推送后另行告知）。原因：最终反馈须含远程 commit 号与 CI 结果，无法包含在自身提交中；CI 首跑失败也需要一次修复提交。
+3. **证据采集脚本仍在会话工作区**（`evidence_w6_a/b/c/d/e2/f/g/h.ps1` 等），未入库（同 W4 / W5 处置）。
+4. **CI 仅有 annotation**：Node.js 20 弃用提示（`actions/checkout@v4`、`actions/setup-python@v5`），未升级版本，不影响结论。
+
+### W6 待裁决
+
+1. 三次提交是否认可？是否要求把 v1.1 压成单个提交（需 force push，不建议）？
+2. `run_all.py` 的 UTF-8 输出修复是否认可？是否要求把同样处理推广到 `scripts/` 各入口（`cli.py` 等）？（建议暂不：仅非 UTF-8 控制台受影响，本机与 CI 均已绿。）
+3. `actions/checkout@v4` / `actions/setup-python@v5` 的 Node 20 弃用提示是否升级到 v5 / v6？
