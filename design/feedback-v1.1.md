@@ -1,7 +1,7 @@
 # agent-work-judge v1.1 反馈（进行中）
 
 对象：第三阶段派发指令 W1~W6
-状态：**W1~W5 均经总工核验通过（`dispatch/W1~W5核验单.md`；W5 结论「通过，放行 W6」）；W6 已完成，停线待终验签核 v1.1**
+状态：**W1~W5 均经总工核验通过（`dispatch/W1~W5核验单.md`）；W6 已完成并经总工终验签核 v1.1（`dispatch/终验签核单-v1.1.md`；签核时远程 main = `c52df06`）**
 版本：规则表仍 1.2.0 / 45 条（未改任何判定规则）；judge 已升 0.4.0
 
 ---
@@ -69,7 +69,7 @@
 3. `README.md`「一键测试」占位段回填：两条命令、覆盖九项、换行口径自适应说明、CI 矩阵与 `core.autocrlf false`。
 4. 验收（证据 2.32~2.34）：本机 LF 检出 **14 通过 / 0 失败 / 1 跳过（exit=0）**；`--vs-head` **15 通过 / 0 失败 / 0 跳过**；CRLF 模拟检出（1155 个文本文件转 CRLF、跳过 21 个二进制）**14 通过 / 0 失败 / 1 跳过（exit=0）**。run_all 全程写临时目录，仓库侧无新增改动（2.36）。
 
-### W6 全量回归 + 提交推送（已完成，停线待终验）
+### W6 全量回归 + 提交推送（已完成，已终验签核）
 
 1. 提交前复核（证据 2.38~2.40）：LF 检出 14 通过 / 0 失败 / 1 跳过；`--vs-head` 15 通过 / 0 失败 / 0 跳过；CRLF 强模拟检出 14 通过 / 0 失败 / 1 跳过，均 exit=0。
 2. 提交（证据 2.41~2.42）：`git add -A` 后 72 个文件入提交（+7922 / -149）；仅换行差异的文件（case 输入 JSON、两份规则表、`case-min/claims.json`）未进入提交；提交 `290878e`，信息注明 v1.1 五项修复清单与 `.gitignore` 的 `assignments/` 改动；提交后工作树干净。
@@ -77,7 +77,7 @@
 4. 真实 `git clone` 双检出（证据 2.44~2.45）：`core.autocrlf=false` 与 `=true` 各克隆一份，检出均为 LF（`cases/clean-01/manifest.json` CRLF 计数 0），run_all 均 14 通过 / 0 失败 / 1 跳过——W1 偏离 4 闭环。
 5. **CI 首跑失败并已修复**（证据 2.46~2.51）：ubuntu 两个 job 通过、windows 两个 job 失败——`run_all.py` 在 GitHub Actions 的 cp1252 控制台打印中文首行即 `UnicodeEncodeError`。修复：本进程 `stdout` / `stderr` 重配 UTF-8（`errors=replace`），子进程 `PYTHONIOENCODING=utf-8`（`tests/run_all.py` +14 / -1）；本机 LF、cp1252 模拟、CRLF 三种复跑全绿；修复提交 `99debad` 推送后 CI 四 job（ubuntu-latest / windows-latest × 3.11 / 3.13）全绿。
 6. 最终 HEAD 复跑（证据 2.52~2.53）：`99debad` 的双检出克隆 run_all 均全绿。
-7. 远程 commit：v1.1 主提交 `290878eb9c30661e8f69386713ee79cda6fd9083`；CI 编码修复 `99debadcda4850ce27f130b768bdac682cf14bc0`；本反馈文档的提交在其推送后另行告知（无法写入自身）。
+7. 远程 commit：v1.1 主提交 `290878eb9c30661e8f69386713ee79cda6fd9083`；CI 编码修复 `99debadcda4850ce27f130b768bdac682cf14bc0`；本反馈文档提交 `c52df060d63df84f68f31832304e37d55445cebb`（终验签核时的远程 main）；本次签核归档提交在其推送后另行告知。
 
 ---
 
