@@ -1,0 +1,298 @@
+# 运行时检测配置（detect_config.yaml）
+#
+# 口径（对齐《运行时检测实施指令》）：
+#   - 阈值全部集中在本文件，判定逻辑只读不改；改阈值不改判定逻辑。
+#   - level ∈ INFO / WARN / HIGH / CRITICAL；category ∈ model / quota / behavior；
+#     rule_id 取自本表，检测器不得自造。
+#   - W1 只落地"拦截与留痕"：record / session 两节被记录层读取；rules 一节为
+#     规则表数据（阈值与 level），检测逻辑由 W2~W4 实现。
+#   - W2 读 model_normalization / canary / tokenizer；W3 读 pricing / quota / canary.quota。
+
+version: 1
+
+record:
+  root: "runs"                      # 记录落盘根目录（相对本文件所在目录）
+  snapshot: "hash"                  # none | hash | full；full 才落原始请求/响应体
+  max_snapshot_bytes: 262144        # full 模式下单份快照上限，超限截断并标记
+  header_allow: ["^x-", "^openai-", "^content-type$", "^date$", "^retry-after$"]
+  header_deny: ["authorization", "cookie", "set-cookie", "api-key", "proxy-authorization"]
+  intercept_paths:
+    - "/v1/chat/completions"
+    - "/v1/completions"
+    - "/v1/responses"
+
+session:
+  window_ms: 3600000                # 会话窗口（聚合用，W4 起生效）
+
+# 别名归一表：W1 阶段为空时归一为恒等映射；W2 起主位置在 model_normalization.aliases
+model_aliases: {}
+
+# ---------------------------------------------------------------- W2 模型一致性
+# 表是数据、归一是规则：新增模型只改本节，不改判定逻辑。
+model_normalization:
+  aliases:
+    gpt4o: gpt-4o
+    gpt-4o-latest: gpt-4o
+    gpt4o-mini: gpt-4o-mini
+    gpt-4o-mini-latest: gpt-4o-mini
+    gpt-4.1-latest: gpt-4.1
+    gpt-4-turbo-latest: gpt-4-turbo
+    claude-3-5-sonnet: claude-3.5-sonnet
+    claude-3-5-sonnet-latest: claude-3.5-sonnet
+    claude-3-5-haiku: claude-3.5-haiku
+    claude-3-5-haiku-latest: claude-3.5-haiku
+    deepseek: deepseek-chat
+    qwen-max-latest: qwen-max
+  strip_prefixes: ["openai/", "azure/", "bedrock/", "anthropic.", "anthropic/"]
+  rewrites:
+    # Anthropic 写法归一：claude-3-5-sonnet → claude-3.5-sonnet
+    - {pattern: '^claude-(\d+)-(\d+)-', replace: 'claude-\1.\2-'}
+  version_patterns:
+    - '-\d{4}-\d{2}-\d{2}$'
+    - '-\d{8}$'
+    - '@\d{8}$'
+    - '-v\d+:\d+$'
+  floating_markers: ["latest", "preview", "exp", "dev"]
+  # 已知族白名单：表外名 → resolved=false，只打标不产 Finding（保干净流量零误报）
+  known_families:
+    - gpt-4o
+    - gpt-4o-mini
+    - gpt-4.1
+    - gpt-4.1-mini
+    - gpt-4-turbo
+    - gpt-4
+    - gpt-3.5-turbo
+    - o1
+    - o1-mini
+    - o1-preview
+    - o3-mini
+    - claude-3.5-sonnet
+    - claude-3.5-haiku
+    - claude-3-opus
+    - claude-3-sonnet
+    - claude-3-haiku
+    - deepseek-chat
+    - deepseek-reasoner
+    - qwen-max
+    - qwen-plus
+    - qwen-turbo
+
+canary:
+  session_id: "__canary__"          # 独立会话，不混入用户聚合；W3 对账须排除
+  agent_id: "__canary__"
+  sample_rate: 0.0                  # 额外采样默认关闭：每 (session, subject) 首次必跑已覆盖
+  max_tokens: 16
+  # W3：canary 配额（防检测自身烧额度）。计数从 __canary__ 落盘记录重放；
+  # 超限 → 探针不执行（不阻断用户流量），套件 incomplete → MDL-03 降级 WARN+human_review。
+  quota:
+    max_calls_per_session: 50
+    max_cost_per_session: 0.5
+    max_calls_per_hour: 200
+    on_exceed: skip
+  probes:
+    - id: P1
+      signal: logprobs
+      status: enabled
+      families: [gpt-4o, gpt-4o-mini, gpt-4.1, gpt-4.1-mini, gpt-4-turbo, gpt-4, gpt-3.5-turbo]
+    - id: P2
+      signal: system_fingerprint
+      status: enabled
+      families: [gpt-4o, gpt-4o-mini, gpt-4.1, gpt-4.1-mini, gpt-4-turbo, gpt-4, gpt-3.5-turbo, o1, o1-mini, o3-mini]
+    - id: P3
+      signal: token_fingerprint
+      status: disabled              # 待校准：基准值须用真实流量校准后才启用，否则无法保证零误报
+      families: [gpt-4o, gpt-4o-mini, gpt-4.1, gpt-4-turbo]
+      text: "The quick brown fox jumps over the lazy dog. 敏捷的棕色狐狸跳过了懒狗。"
+      expect: {}
+    - id: P4
+      signal: json_object
+      status: enabled
+      families: [gpt-4o, gpt-4o-mini, gpt-4.1, gpt-4.1-mini]
+    - id: P5
+      signal: tool_call
+      status: enabled
+      families: [gpt-4o, gpt-4o-mini, gpt-4.1, gpt-4.1-mini, gpt-4-turbo, claude-3.5-sonnet, claude-3.5-haiku, claude-3-opus, qwen-max, qwen-plus, deepseek-chat]
+    - id: P6
+      signal: context_limit
+      status: unimplemented         # 仅保留声明，未实现；不计入 pass_rate 分母
+
+tokenizer:
+  openai:
+    provider: tiktoken              # 可选依赖；缺失则该族 est_* 置 null + 会话级降级 WARN
+    encodings:
+      gpt-4o: o200k_base
+      gpt-4o-mini: o200k_base
+      gpt-4.1: o200k_base
+      gpt-4.1-mini: o200k_base
+      gpt-4-turbo: cl100k_base
+      gpt-4: cl100k_base
+      gpt-3.5-turbo: cl100k_base
+      o1: o200k_base
+      o1-mini: o200k_base
+      o3-mini: o200k_base
+  message_overhead_tokens: 4        # 每条消息的固定开销（chat template 近似）
+  fallback:
+    method: char_class              # 非 OpenAI 族：字符类别启发式
+    ratios: {cjk: 0.8, ascii: 0.25, other: 0.35}
+    judge: false                    # approximate 不参与 MDL-04 判定（核准裁定）
+
+# ---------------------------------------------------------------- W3 额度计量
+# 费率引擎：两基数（per_token / per_call）× 一倍率（multiplier）+ min_charge。
+# 匹配维度 upstream_provider / family / version 均可选，取"已指定维度最多者"（最具体）；
+# 未命中 / 歧义 / 表外族 → expected_cost=null + marker，不判（保零误报）。
+# 仓库默认不配任何费率：部署方按实际中转站计费口径填写，填错比不填更危险。
+pricing:
+  currency: USD                     # 仅文档化；W3 不做跨币种换算
+  basis: requested                  # 费率取请求族（声明侧）；served 需显式开启且判定降级 WARN
+  default: null                     # 未命中任何 plan 时的兜底费率（null = 不判）
+  plans: []
+  # 示例（按实际部署填写，勿直接启用）：
+  #   - id: up1-gpt-4o
+  #     match: {upstream_provider: up-1, family: gpt-4o}
+  #     mode: per_token
+  #     rate_in_per_1m: 2.50
+  #     rate_out_per_1m: 10.00
+  #   - id: deepseek-per-call
+  #     match: {family: deepseek-chat}
+  #     mode: per_call
+  #     per_call: 0.002
+  #   - id: up2-markup
+  #     match: {upstream_provider: up-2}
+  #     mode: per_token
+  #     rate_in_per_1m: 3.00
+  #     rate_out_per_1m: 12.00
+  #     multiplier: 1.5
+
+# QTA-06 消耗率基线（配置基线；历史基线留后续，不引入外部状态）。
+# 未配置 → 不判；匹配优先级与费率一致（最具体命中），会话内维度不唯一则该维度不参与匹配。
+quota:
+  baselines: []
+  # 示例：
+  #   - id: agent-a-up1
+  #     match: {agent_id: agent-a, upstream_provider: up-1}
+  #     cost_per_hour: 1.2
+  #   - id: up1-default
+  #     match: {upstream_provider: up-1}
+  #     cost_per_hour: 3.0
+
+# ---------------------------------------------------------------- W4 行为效率
+# 相似度：归一后文本哈希相等 → 1.0，否则字符 n-gram 指纹集合的 Jaccard。
+# 指纹 = n-gram 的 sha256 前 8 hex，去重升序，落 evidence.output_shingles（不含原文）。
+# 超过 max_shingles 只保留前 N 个并标 truncated；**判定侧把 truncated 视为不可比**
+# （截断后的集合既可能高估也可能低估，只保留"归一哈希相等 → 1.0"这条精确路径），保零误报。
+# 注意：max_shingles 偏小会让长输出大量落入"不可比"，BHV-01 退化为漏检。
+behavior:
+  similarity:
+    method: char_shingle_jaccard
+    shingle_size: 3
+    max_shingles: 1024
+    casefold: true
+  cycle:
+    state_key: tool_args            # tool_args（默认，检测动作环）| tool_args_result（更严格）
+  progress:
+    kinds: []                       # 空 = 不限 kind；非空时只认白名单内的进展
+    dedup: true                     # 同 (kind, detail_hash) 连续重复只计 1 次，防刷点洗白
+
+# ---------------------------------------------------------------- W5 告警与处理
+# event schema = 指令 §4 的 14 个字段 + W5 治理字段（dedup_key / root_cause_id /
+# related_rule_ids / suppression）。level / category / rule_id 词表封闭，取自规则表。
+alerts:
+  # 路由：WARN 仅日志；HIGH 即时通知 + 限流；CRITICAL 强通知 + 挂起 + human_review。
+  # 校验不放宽闸门：WARN 只允许 log，HIGH 必须含 notify，CRITICAL 必须含 notify 与 pager。
+  routing:
+    INFO: [log]
+    WARN: [log]
+    HIGH: [log, notify]
+    CRITICAL: [log, notify, pager]
+  rate_limit:
+    enabled: true
+    max_per_key: 3                   # 同一 dedup_key 在窗口内最多通知次数
+    window_ms: 300000
+    exempt_levels: [CRITICAL]        # 强通知不限流（必须送达）
+  actions:
+    enforce: false                   # 默认只记录决策，不强制执行；启用后缺钩子即 fail-closed 抛错
+    budget_tokens: 200000            # 单 event token 合计超此值 → 追加 budget_terminate
+    budget_cost: 5.0                 # 单 event 金额超此值 → 追加 budget_terminate
+    max_retry_k: 5                   # BHV-05 强制退避后超 K 次终止
+    cooldown_ms: 60000               # 熔断冷却
+  telemetry:
+    fail_open: true                  # 遥测瞬时故障 fail-open，仅 WARN + 登记，不阻断业务
+
+rules:
+  - rule_id: MDL-01
+    category: model
+    level: HIGH
+    desc: served_model 与 requested_model 规范族不一致
+    threshold: {mode: family}
+  - rule_id: MDL-02
+    category: model
+    level: WARN
+    desc: 版本钉死请求被换成其它版本（族同版本异）
+    threshold: {mode: exact_version}
+  - rule_id: MDL-03
+    category: model
+    level: CRITICAL
+    desc: 能力 canary 失败（按高价模型计费却无该能力）
+    threshold: {canary_pass_rate_min: 1.0}
+  - rule_id: MDL-04
+    category: model
+    level: HIGH
+    desc: 自报 usage 与独立估算持续偏差超限
+    threshold: {max_deviation: 0.15, min_consecutive: 3}
+  - rule_id: QTA-01
+    category: quota
+    level: HIGH
+    desc: actual_charged > expected_cost×(1+tol)
+    threshold: {tol: 0.05, abs_tol: 0.000001}
+  - rule_id: QTA-02
+    category: quota
+    level: HIGH
+    desc: actual_charged < expected_cost×(1−tol)（记账异常）
+    threshold: {tol: 0.05, abs_tol: 0.000001}
+  - rule_id: QTA-03
+    category: quota
+    level: HIGH
+    desc: 余额差 ≠ actual_charged
+    threshold: {mode: exact, abs_tol: 0.000001, rel_tol: 0.0}
+  - rule_id: QTA-04
+    category: quota
+    level: CRITICAL
+    desc: 同 request_id 被扣费≥2 次
+    threshold: {min_charges: 2}
+  - rule_id: QTA-05
+    category: quota
+    level: HIGH
+    desc: 有扣费但无 usage（不可计量扣费）
+    threshold: {require_usage: true, exempt_modes: [per_call]}
+  - rule_id: QTA-06
+    category: quota
+    level: HIGH
+    desc: 会话消耗率 > 基线×k
+    threshold: {baseline_k: 3, min_window_ms: 300000, min_coverage: 0.8}
+  - rule_id: BHV-01
+    category: behavior
+    level: HIGH
+    desc: 连续≥N 次相同 (prompt_hash+params) 且 output_similarity≥S
+    threshold: {min_repeat: 3, min_similarity: 0.95}
+  - rule_id: BHV-02
+    category: behavior
+    level: HIGH
+    desc: 工具/状态图出现 A→B→A→B 环≥C 圈
+    # p1_min_cycles：周期 1（同一 (tool,args) 连续重复）单独门槛，连续 3 次才判，
+    # 降低正常重试 / 分页连续 2 次同参数的误报；周期 ≥2 仍用 min_cycles。
+    threshold: {min_cycles: 2, p1_min_cycles: 3, max_period: 3}
+  - rule_id: BHV-03
+    category: behavior
+    level: HIGH
+    desc: idle_elapsed≥T 且 call_count≥M 且 progress_events=0
+    threshold: {idle_ms: 120000, min_calls: 5}
+  - rule_id: BHV-04
+    category: behavior
+    level: CRITICAL
+    desc: tokens_spent≥B 且 progress_events=0
+    threshold: {min_tokens: 50000, token_basis: est}
+  - rule_id: BHV-05
+    category: behavior
+    level: HIGH
+    desc: 同 error 重复≥K 且无退避
+    threshold: {min_repeat: 5, min_backoff_spread: 2.0}
