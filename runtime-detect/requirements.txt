@@ -1,0 +1,10 @@
+# runtime-detect 依赖声明
+#
+# 硬依赖（缺失时 rtdetect/config.py 直接 SystemExit）：
+PyYAML>=6.0
+
+# 可选依赖（不装也能跑）：
+#   tiktoken>=0.7
+# 缺失时 OpenAI 族的 est_* 置 null（标记 unavailable），非 OpenAI 族走字符类别启发式并标
+# approximate=true（默认不参与 MDL-04 判定）；W2 自检的"真实 tiktoken 路径"用例会 [SKIP]，
+# 缺失路径由 B1 覆盖。安装：pip install "tiktoken>=0.7"
