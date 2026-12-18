@@ -85,11 +85,37 @@ sys.exit(0 if j["overall"]["verdict"] == "COMPLETED" else 1)
 |---|---|
 | `prepare` | 加载校验 + 建索引 + 候选召回 |
 | `judge` | 回溯 + 判定 + 聚合 + 双闸门 + 落盘 judgement.json / report.md / report.html |
+| `auto-judge` | **Neuro-Symbolic 自动评估**：`prepare → auto-claim（符号自修正）→ judge → verify` 一键闭环 |
 | `verify` | 对已落盘 judgement 独立复核（schema + 硬校验 H1~H13） |
 | `render` | 由 judgement.json 重渲染 report.md 与 report.html（`--case` 给定时内嵌证据原文） |
 | `rules-check` | 校验 rules.yaml 与规则表同源一致 |
 | `gen-md` | 由 rules.yaml 生成规则表（`--references` 同步、`--check` 只校验） |
-| `ui` | 本机查看器：多 case 仪表盘 + 详情页 + 证据抽屉实时溯源 |
+| `ui` | 本机离线归档查看器：多 case 仪表盘 + 详情页 + 证据抽屉实时溯源 |
+| `live-ui` | **实时监测 Studio UI**：同步展示运行中 Agent、安全护栏、64 算法指纹与一键 AWJ 自动深度审计 |
+
+## 运行时实时监测、安全护栏与算法智能画像（`runtime-detect`）
+
+除离线深度评估外，仓库内置完整在线监测与实时护栏子系统 `runtime-detect`（20 条规则：`MDL-01~04`、`QTA-01~06`、`BHV-01~05`、`SEC-01~05`），支持：
+
+- **Agent 安全防线（`SEC-01~05`）**：间接提示注入与 Unicode 隐写、敏感凭据防外泄（零原文落盘 + 实时脱敏）、危险命令/SSRF 拦截、Lethal Trifecta 跨工具污点外泄链、提示注入后执行流劫持。
+- **前沿统计与长文本算法**：128 维确定性 MinHash 无截断相似度、Wald SPRT（检出概率性中转站掺假）与 CUSUM（慢漂移检测）、SSE 流式 `delta.tool_calls` / Anthropic API / `cached_tokens` 折扣计费。
+- **开箱即用执行护栏与告警投递**：`RuntimeGuard`（一键注册 17 项 fail-closed/open 动作：会话隔离、工具阻断、熔断冷却、令牌桶限流、凭据脱敏）+ `AlertDispatcher`（JSONL 日志 + Generic/Slack/Feishu/DingTalk Webhook）。
+- **64 算法 / 17 领域智能画像（`runtime-detect/algo_kb.yaml`）**：Python AST 静态提取算法与超参数、手写算法结构识别（BFS/Dijkstra/二分/DP）、数据泄露与验证缺失诊断、无代码轨迹范式推断（ReAct/RAG/反思自修正），以及“声称算法 vs 实跑算法”一致性核验。
+
+3 行 Python 同步接入并启动实时 Studio UI：
+
+```python
+from rtdetect import AgentMonitor
+
+with AgentMonitor.start("sess-ml-01", enforce=True, auto_awj=True) as mon:
+    mon.tool_call("write_file", {"path": "train.py", "content": code}, "ok")
+    mon.llm_call(my_llm_call, body=req_body)
+    mon.progress("model_evaluated", {"auc": 0.92})
+```
+
+```bash
+python awj.py live-ui --rt-runs runtime-detect/runs --port 8780
+```
 
 ## 结果展示 UI
 
@@ -111,7 +137,7 @@ python awj.py ui --runs runs tests/demo/runs --port 8765 --case-root cases
 
 打开 `http://127.0.0.1:8765/`：仪表盘按 severity 降序列出归档，可筛"需人工复核 / 有疑似编造 / 有无法判断"，点行进入详情页，证据抽屉改走 `/api/entry` 实时读 case 文件。仅监听本机、只用标准库 `http.server`；`--runs` 可给多个根目录，扫描深度 ≤3、按 `case_id` 去重（保留生成时间最新者并在行内提示）。
 
-设计稿与样例见 [`design/ui-design.md`](design/ui-design.md)、`design/ui-sample-report.html`。
+设计文档见 [`design/ui-design.md`](design/ui-design.md)。
 
 ## 一键测试
 
@@ -129,13 +155,14 @@ CI：`.github/workflows/ci.yml` 在 ubuntu-latest / windows-latest × Python 3.1
 ```
 SKILL.md            技能说明与 claims.json 规格
 awj.py              根便捷入口（转发 scripts/cli.py）
-scripts/            规则引擎（cli + 各模块 + rules.yaml 真源 + 生成器）
+scripts/            离线规则引擎（cli + 各模块 + auto_claimer + rules.yaml 真源）
+runtime-detect/     在线监测与安全护栏（W1~W10：拦截留痕、MDL/QTA/BHV/SEC 20 条规则、
+                    SPRT/CUSUM、MinHash、RuntimeGuard、AlertDispatcher、64 算法 KB、Live UI）
 references/         7 份输入输出 schema + 判定规则表（与真源同源）
 cases/              五个冻结验收 case（干净 1 + 注入 4）
 runs/               五 case 的归档（judgement.json / report.md / report.html / claims / prepared）
-tests/              负向基线、双 loader 交叉、机制探针、演示 case
-design/             总体方案、规则表、schema、各里程碑反馈与总验收报告
-dispatch/           派发指令、裁决书、M0~M4 核验单、终验签核单
+tests/              负向基线、双 loader 交叉、机制探针、Auto-Claimer 与演示 case
+design/             总体方案、规则表、输入输出 schema 与 UI 设计文档
 ```
 
 ## 开发与维护
@@ -156,4 +183,4 @@ python tests/cross-loader/cross_check.py --negative   # 双 loader 交叉
 
 ## 版本
 
-v1.1 · 规则表 1.2.0（45 条）· judge 0.4.0 · 硬校验 H1~H13 · Python 3.10+ / PyYAML>=6.0。
+v2.0 · AWJ 规则表 1.2.0（45 条 + Auto-Claimer）· runtime-detect（20 条规则 + 64 算法 KB + Live Studio UI）· 硬校验 H1~H13 · Python 3.10+ / PyYAML>=6.0。

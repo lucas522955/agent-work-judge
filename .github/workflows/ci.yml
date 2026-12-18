@@ -26,6 +26,8 @@ jobs:
           pip install -r requirements.txt
       - name: 一键测试
         run: python tests/run_all.py
+      - name: Auto-Claimer 与全链路闭环自检
+        run: python tests/test_auto_claimer.py
 
   runtime-detect:
     name: runtime-detect (${{ matrix.os }} / py${{ matrix.python-version }})
@@ -48,3 +50,5 @@ jobs:
           pip install -r requirements.txt
       - name: 一键测试
         run: python runtime-detect/tests/run_all.py
+      - name: 量化对抗基准实验
+        run: python runtime-detect/tests/benchmark_experiments.py
