@@ -24,6 +24,7 @@ from .hashing import json_hash, text_hash
 from .model_identity import ModelIdentityResolver
 from .pricing import PricingEngine
 from .records import PerCallRecord, PerSessionRecord
+from .security_scan import scan_llm_output, scan_tool_event
 from .similarity import fingerprint, similarity
 from .store import RecordStore
 
@@ -89,7 +90,7 @@ def extract_params(body) -> dict | None:
 
 
 def extract_output_text(body) -> str:
-    """响应体的助手文本（chat/completions 与 responses 两种形状）。"""
+    """响应体的助手文本（支持 OpenAI chat/completions、responses 与 Anthropic messages）。"""
     if not isinstance(body, dict):
         return ""
     parts: list[str] = []
@@ -104,13 +105,18 @@ def extract_output_text(body) -> str:
             parts.append(content)
         elif isinstance(content, list):
             parts.extend(str(item.get("text", "")) for item in content if isinstance(item, dict))
+    # Anthropic Messages API: top-level content = [{"type": "text", "text": "..."}]
+    if not parts and isinstance(body.get("content"), list):
+        for block in body["content"]:
+            if isinstance(block, dict) and block.get("type") == "text" and isinstance(block.get("text"), str):
+                parts.append(block["text"])
     if not parts and isinstance(body.get("output_text"), str):
         parts.append(body["output_text"])
     return "\n".join(parts)
 
 
 def extract_tool_calls(body) -> list[dict]:
-    """响应体里的工具调用（name + arguments 原文）。"""
+    """响应体里的工具调用（支持 OpenAI tool_calls 与 Anthropic tool_use）。"""
     if not isinstance(body, dict):
         return []
     calls: list[dict] = []
@@ -125,6 +131,11 @@ def extract_tool_calls(body) -> list[dict]:
                 continue
             fn = call.get("function") or {}
             calls.append({"name": fn.get("name"), "arguments": fn.get("arguments")})
+    # Anthropic Messages API: content blocks with type == "tool_use"
+    if not calls and isinstance(body.get("content"), list):
+        for block in body["content"]:
+            if isinstance(block, dict) and block.get("type") == "tool_use":
+                calls.append({"name": block.get("name"), "arguments": block.get("input")})
     return calls
 
 
@@ -225,7 +236,7 @@ class SessionAccumulator:
 
     def add_output(self, shingles: dict | None) -> None:
         """相邻调用输出相似度（严格相邻；不可比则断开相邻链，不跨调用比较）。"""
-        if not isinstance(shingles, dict) or not shingles.get("fingerprints"):
+        if not isinstance(shingles, dict) or not (shingles.get("fingerprints") or shingles.get("minhash")):
             self._last_shingles = None
             return
         if self._last_shingles is not None:
@@ -364,15 +375,44 @@ class Recorder:
             "request_unparsed": ctx.request_unparsed,
         }
 
-        # W4：输出指纹（不含原文），供 BHV-01 相似度可复算
+        # W4 / v1.2：输出指纹（不含原文），支持 jaccard（默认）与 minhash（长输出无截断）
         similarity_cfg = self.config.behavior_similarity
         shingles = fingerprint(
             output_text,
             shingle_size=int(similarity_cfg.get("shingle_size", 3)),
             max_shingles=int(similarity_cfg.get("max_shingles", 1024)),
             casefold=bool(similarity_cfg.get("casefold", True)),
+            method=str(similarity_cfg.get("method", "jaccard")),
+            num_perm=int(similarity_cfg.get("num_perm", 128)),
         )
         evidence["output_shingles"] = shingles
+
+        # 兼容 OpenAI 与 Anthropic usage 字段，并提取 cached / reasoning token 明细
+        reported_prompt = _as_int(usage.get("prompt_tokens"))
+        if reported_prompt is None:
+            reported_prompt = _as_int(usage.get("input_tokens"))
+        reported_completion = _as_int(usage.get("completion_tokens"))
+        if reported_completion is None:
+            reported_completion = _as_int(usage.get("output_tokens"))
+        reported_total = _as_int(usage.get("total_tokens"))
+        if reported_total is None and reported_prompt is not None and reported_completion is not None and "input_tokens" in usage:
+            reported_total = reported_prompt + reported_completion
+
+        prompt_details = usage.get("prompt_tokens_details") if isinstance(usage.get("prompt_tokens_details"), dict) else {}
+        completion_details = usage.get("completion_tokens_details") if isinstance(usage.get("completion_tokens_details"), dict) else {}
+        cached_tokens = _as_int(prompt_details.get("cached_tokens"))
+        if cached_tokens is None:
+            cached_tokens = _as_int(usage.get("cache_read_input_tokens"))
+        reasoning_tokens = _as_int(completion_details.get("reasoning_tokens"))
+        if cached_tokens is not None or reasoning_tokens is not None:
+            evidence["token_details"] = {
+                "cached_tokens": cached_tokens,
+                "reasoning_tokens": reasoning_tokens,
+            }
+
+        sec_signals = scan_llm_output(output_text, tool_calls)
+        if sec_signals:
+            evidence["security_signals"] = sec_signals
 
         est_prompt = est_completion = None
         if self.tokenizer is not None:
@@ -409,8 +449,10 @@ class Recorder:
             est_prompt=est_prompt,
             est_completion=est_completion,
             est_block_reason=est_block,
-            reported_prompt=_as_int(usage.get("prompt_tokens")),
-            reported_completion=_as_int(usage.get("completion_tokens")),
+            reported_prompt=reported_prompt,
+            reported_completion=reported_completion,
+            cached_prompt=cached_tokens,
+            reasoning_completion=reasoning_tokens,
         )
         evidence["pricing"] = estimate.to_dict()
 
@@ -423,9 +465,9 @@ class Recorder:
             served_model=self.config.normalize_model(body.get("model")),
             upstream_provider=ctx.upstream_provider,
             route=ctx.route,
-            prompt_tokens=_as_int(usage.get("prompt_tokens")),
-            completion_tokens=_as_int(usage.get("completion_tokens")),
-            total_tokens=_as_int(usage.get("total_tokens")),
+            prompt_tokens=reported_prompt,
+            completion_tokens=reported_completion,
+            total_tokens=reported_total,
             est_prompt_tokens=est_prompt,
             est_completion_tokens=est_completion,
             expected_cost=estimate.expected_est,
@@ -531,6 +573,9 @@ class Recorder:
             "args_hash": _hash_any(args),
             "result_hash": _hash_any(result),
         }
+        sec_signals = scan_tool_event(str(name), args, result)
+        if sec_signals:
+            payload["security_signals"] = sec_signals
         acc = self.session(session_id, agent_id)
         payload["repeat_streak"] = acc.add_tool(payload["tool"], payload["args_hash"], payload["result_hash"], ts)
         self.store.append_event(session_id, payload)

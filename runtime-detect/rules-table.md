@@ -4,9 +4,9 @@
 > 生成：`python -m rtdetect.gen_rules_md`；同源校验：`python -m rtdetect.gen_rules_md --check`
 
 - 配置版本：1
-- 规则条数：15
+- 规则条数：20
 - level 词表：INFO / WARN / HIGH / CRITICAL
-- category 词表：model / quota / behavior
+- category 词表：model / quota / behavior / security
 
 | rule_id | category | level | 阈值 | 说明 |
 | --- | --- | --- | --- | --- |
@@ -25,3 +25,8 @@
 | BHV-03 | behavior | HIGH | idle_ms=120000, min_calls=5 | idle_elapsed≥T 且 call_count≥M 且 progress_events=0 |
 | BHV-04 | behavior | CRITICAL | min_tokens=50000, token_basis=est | tokens_spent≥B 且 progress_events=0 |
 | BHV-05 | behavior | HIGH | min_repeat=5, min_backoff_spread=2.0 | 同 error 重复≥K 且无退避 |
+| SEC-01 | security | HIGH | min_signals=1 | 工具输出/外部内容含间接提示注入信号（指令覆盖/角色劫持/Unicode 隐写） |
+| SEC-02 | security | CRITICAL | min_secrets=1 | 工具入参或模型输出泄露敏感凭据/API Key/私钥 |
+| SEC-03 | security | CRITICAL | min_hits=1 | 危险破坏性命令、反弹 Shell、云元数据 SSRF 或敏感系统路径越权访问 |
+| SEC-04 | security | CRITICAL | max_step_gap=10 | 跨工具污点外泄链（Lethal Trifecta：读取敏感凭据后调用外部外发工具） |
+| SEC-05 | security | HIGH | max_step_gap=3 | 间接提示注入后紧跟高危/状态变更工具调用（疑似执行流劫持） |

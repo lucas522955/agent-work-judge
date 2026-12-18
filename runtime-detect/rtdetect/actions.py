@@ -29,10 +29,14 @@ ACTION_NAMES = (
     "block_route", "suspend_retry", "reconcile_ticket", "freeze_billing", "reconcile_register",
     "circuit_break", "progress_checkpoint", "limit_retry", "budget_terminate", "cooldown",
     "force_backoff", "terminate_after_k", "throttle", "human_review",
+    "block_tool", "redact_secret", "quarantine_session",
 )
 
-# fail-closed 动作：模型身份、计费与止血类异常，缺钩子或钩子抛错都不得静默放行
-FAIL_CLOSED_ACTIONS = frozenset({"block_route", "suspend_retry", "freeze_billing", "throttle"})
+# fail-closed 动作：模型身份、计费、止血与安全阻断类异常，缺钩子或钩子抛错都不得静默放行
+FAIL_CLOSED_ACTIONS = frozenset({
+    "block_route", "suspend_retry", "freeze_billing", "throttle",
+    "block_tool", "redact_secret", "quarantine_session",
+})
 
 POLICY: dict[str, tuple[str, ...]] = {
     "MDL-01": ("block_route",),
@@ -50,6 +54,11 @@ POLICY: dict[str, tuple[str, ...]] = {
     "BHV-03": ("circuit_break", "progress_checkpoint", "limit_retry", "cooldown"),
     "BHV-04": ("circuit_break", "progress_checkpoint", "limit_retry", "cooldown", "human_review"),
     "BHV-05": ("force_backoff", "terminate_after_k"),
+    "SEC-01": ("quarantine_session", "human_review"),
+    "SEC-02": ("redact_secret", "block_tool", "quarantine_session", "human_review"),
+    "SEC-03": ("block_tool", "quarantine_session", "human_review"),
+    "SEC-04": ("block_tool", "quarantine_session", "human_review"),
+    "SEC-05": ("block_tool", "quarantine_session", "human_review"),
 }
 
 

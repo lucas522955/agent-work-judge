@@ -112,7 +112,15 @@ class PricingEngine:
 
     # ------------------------------------------------------------------ 复算
     @staticmethod
-    def _base(plan: dict, mode: str, prompt: int | None, completion: int | None) -> float | None:
+    def _base(
+        plan: dict,
+        mode: str,
+        prompt: int | None,
+        completion: int | None,
+        *,
+        cached_prompt: int | None = None,
+        reasoning_completion: int | None = None,
+    ) -> float | None:
         if mode == "per_call":
             return _num(plan.get("per_call"))
         if prompt is None or completion is None:
@@ -121,7 +129,19 @@ class PricingEngine:
         rate_out = _num(plan.get("rate_out_per_1m"))
         if rate_in is None or rate_out is None:
             return None
-        return prompt / 1_000_000 * rate_in + completion / 1_000_000 * rate_out
+        rate_cached = _num(plan.get("cached_input_per_1m"))
+        rate_reason = _num(plan.get("reasoning_per_1m"))
+        if cached_prompt is not None and cached_prompt > 0 and rate_cached is not None:
+            cached = min(max(0, int(cached_prompt)), max(0, int(prompt)))
+            in_cost = (prompt - cached) / 1_000_000 * rate_in + cached / 1_000_000 * rate_cached
+        else:
+            in_cost = prompt / 1_000_000 * rate_in
+        if reasoning_completion is not None and reasoning_completion > 0 and rate_reason is not None:
+            reason = min(max(0, int(reasoning_completion)), max(0, int(completion)))
+            out_cost = (completion - reason) / 1_000_000 * rate_out + reason / 1_000_000 * rate_reason
+        else:
+            out_cost = completion / 1_000_000 * rate_out
+        return in_cost + out_cost
 
     @staticmethod
     def _finalize(plan: dict, base: float | None) -> float | None:
@@ -146,6 +166,8 @@ class PricingEngine:
         est_block_reason: str | None = None,
         reported_prompt: int | None = None,
         reported_completion: int | None = None,
+        cached_prompt: int | None = None,
+        reasoning_completion: int | None = None,
     ) -> CostEstimate:
         """复算一次调用的 expected_cost。
 
@@ -173,11 +195,25 @@ class PricingEngine:
             elif est_prompt is None or est_completion is None:
                 unestimable = "est_missing"
             else:
-                expected_est = self._finalize(plan, self._base(plan, mode, est_prompt, est_completion))
+                expected_est = self._finalize(
+                    plan,
+                    self._base(
+                        plan, mode, est_prompt, est_completion,
+                        cached_prompt=cached_prompt,
+                        reasoning_completion=reasoning_completion,
+                    ),
+                )
         else:
             expected_est = self._finalize(plan, self._base(plan, mode, None, None))
 
-        expected_reported = self._finalize(plan, self._base(plan, mode, reported_prompt, reported_completion))
+        expected_reported = self._finalize(
+            plan,
+            self._base(
+                plan, mode, reported_prompt, reported_completion,
+                cached_prompt=cached_prompt,
+                reasoning_completion=reasoning_completion,
+            ),
+        )
 
         return CostEstimate(
             resolved=True,

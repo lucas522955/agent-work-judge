@@ -19,14 +19,15 @@ except ModuleNotFoundError as exc:  # pragma: no cover - 环境缺依赖
     raise SystemExit("缺少 PyYAML：请先 pip install -r requirements.txt（PyYAML>=6.0）") from exc
 
 LEVELS = ("INFO", "WARN", "HIGH", "CRITICAL")
-CATEGORIES = ("model", "quota", "behavior")
+CATEGORIES = ("model", "quota", "behavior", "security")
 SNAPSHOT_MODES = ("none", "hash", "full")
 PRICING_MODES = ("per_token", "per_call")
 PRICING_BASES = ("requested", "served")
 CYCLE_STATE_KEYS = ("tool_args", "tool_args_result")
+SIMILARITY_METHODS = ("char_shingle_jaccard", "jaccard", "minhash")
 TOKEN_BASES = ("est", "reported")
 ALERT_CHANNELS = ("log", "notify", "pager")
-RULE_ID_RE = re.compile(r"^(MDL|QTA|BHV)-\d{2}$")
+RULE_ID_RE = re.compile(r"^(MDL|QTA|BHV|SEC)-\d{2}$")
 
 DEFAULT_PATH = Path(__file__).resolve().parents[1] / "detect_config.yaml"
 
@@ -95,6 +96,9 @@ class Config:
             raise ValueError("behavior.similarity.shingle_size 须 >= 1")
         if int(similarity.get("max_shingles", 1024)) < 1:
             raise ValueError("behavior.similarity.max_shingles 须 >= 1")
+        sim_method = str(similarity.get("method", "jaccard"))
+        if sim_method not in SIMILARITY_METHODS:
+            raise ValueError(f"behavior.similarity.method={sim_method!r} 不在 {SIMILARITY_METHODS}")
         cycle = behavior.get("cycle") or {}
         state_key = str(cycle.get("state_key") or "tool_args")
         if state_key not in CYCLE_STATE_KEYS:

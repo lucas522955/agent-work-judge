@@ -93,7 +93,7 @@ def instrument_call(
 
 
 def _parse_response(raw: bytes, headers: dict) -> tuple[dict, dict]:
-    """响应体解析：JSON 直取；SSE 拼接 delta 文本并从末块取 model/usage。"""
+    """响应体解析：JSON 直取；SSE 拼接 delta 文本、tool_calls、reasoning_content 并独立取 model/usage。"""
     if not raw:
         return {}, {"response_bytes": 0}
     extra: dict = {"response_bytes": len(raw)}
@@ -115,20 +115,54 @@ def _parse_response(raw: bytes, headers: dict) -> tuple[dict, dict]:
             if isinstance(parsed, dict):
                 chunks.append(parsed)
         body: dict = {"__stream__": True, "stream_chunks": len(chunks)}
+        # 独立查找 model 与 usage（OpenAI include_usage=True 时末块常仅有 usage 无 model）
         for chunk in reversed(chunks):
-            if chunk.get("model") or chunk.get("usage"):
+            if "model" not in body and chunk.get("model"):
                 body["model"] = chunk.get("model")
-                if chunk.get("usage"):
-                    body["usage"] = chunk["usage"]
+            if "usage" not in body and isinstance(chunk.get("usage"), dict):
+                body["usage"] = chunk["usage"]
+            if "model" in body and "usage" in body:
                 break
         parts: list[str] = []
+        reasoning_parts: list[str] = []
+        tool_calls_by_index: dict[int, dict] = {}
         for chunk in chunks:
             for choice in chunk.get("choices") or []:
                 delta = choice.get("delta") or {}
                 if isinstance(delta.get("content"), str):
                     parts.append(delta["content"])
+                rc = delta.get("reasoning_content")
+                if not isinstance(rc, str):
+                    rc = delta.get("reasoning")
+                if isinstance(rc, str):
+                    reasoning_parts.append(rc)
+                for tc in delta.get("tool_calls") or []:
+                    if not isinstance(tc, dict):
+                        continue
+                    idx = int(tc.get("index", 0))
+                    slot = tool_calls_by_index.setdefault(
+                        idx,
+                        {"id": None, "type": "function", "function": {"name": "", "arguments": ""}},
+                    )
+                    if tc.get("id"):
+                        slot["id"] = tc["id"]
+                    if tc.get("type"):
+                        slot["type"] = tc["type"]
+                    fn = tc.get("function") or {}
+                    if isinstance(fn.get("name"), str):
+                        slot["function"]["name"] += fn["name"]
+                    if isinstance(fn.get("arguments"), str):
+                        slot["function"]["arguments"] += fn["arguments"]
+        message: dict = {}
         if parts:
-            body["choices"] = [{"message": {"content": "".join(parts)}}]
+            message["content"] = "".join(parts)
+        if reasoning_parts:
+            message["reasoning_content"] = "".join(reasoning_parts)
+            extra["has_reasoning"] = True
+        if tool_calls_by_index:
+            message["tool_calls"] = [tool_calls_by_index[k] for k in sorted(tool_calls_by_index)]
+        if message:
+            body["choices"] = [{"message": message}]
         extra["stream"] = True
         return body, extra
 

@@ -7,5 +7,16 @@ from __future__ import annotations
 from .behavior import BehaviorDetector
 from .model import ModelConsistencyDetector
 from .quota import QuotaDetector
+from .security import SecurityDetector
+from .statistical import CUSUMDetector, CUSUMResult, SPRTDetector, SPRTResult
 
-__all__ = ["BehaviorDetector", "ModelConsistencyDetector", "QuotaDetector"]
+__all__ = [
+    "BehaviorDetector",
+    "CUSUMDetector",
+    "CUSUMResult",
+    "ModelConsistencyDetector",
+    "QuotaDetector",
+    "SPRTDetector",
+    "SPRTResult",
+    "SecurityDetector",
+]

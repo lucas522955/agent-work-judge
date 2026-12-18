@@ -29,11 +29,15 @@ getcontext().prec = 28
 UNIT_TABLE: dict[str, tuple[str | None, Decimal, str]] = {
     "元": ("元", Decimal(1), "currency"),
     "万元": ("元", Decimal(10000), "currency"),
+    "亿元": ("元", Decimal(100000000), "currency"),
+    "美元": ("USD", Decimal(1), "currency_usd"),
+    "USD": ("USD", Decimal(1), "currency_usd"),
     "m": ("m", Decimal(1), "length"),
     "km": ("m", Decimal(1000), "length"),
     "cm": ("m", Decimal("0.01"), "length"),
     "g": ("g", Decimal(1), "mass"),
     "kg": ("g", Decimal(1000), "mass"),
+    "ms": ("s", Decimal("0.001"), "time"),
     "s": ("s", Decimal(1), "time"),
     "min": ("s", Decimal(60), "time"),
     "h": ("s", Decimal(3600), "time"),
@@ -41,11 +45,12 @@ UNIT_TABLE: dict[str, tuple[str | None, Decimal, str]] = {
     "KB": ("B", Decimal(1024), "bytes"),
     "MB": ("B", Decimal(1024) ** 2, "bytes"),
     "GB": ("B", Decimal(1024) ** 3, "bytes"),
+    "TB": ("B", Decimal(1024) ** 4, "bytes"),
     "%": (None, Decimal("0.01"), "ratio"),
 }
 
 # 字节进制存在 1024 与 1000 两种口径（D-07）：归一按 1024，命中即记观察项，不判编造。
-BYTE_UNITS = {"B", "KB", "MB", "GB"}
+BYTE_UNITS = {"B", "KB", "MB", "GB", "TB"}
 
 _UNIT_ALT = "|".join(sorted((re.escape(k) for k in UNIT_TABLE), key=len, reverse=True))
 NUM_RE = re.compile(rf"(?<![\d.])-?\d[\d,]*(?:\.\d+)?\s*({_UNIT_ALT})?", re.IGNORECASE)

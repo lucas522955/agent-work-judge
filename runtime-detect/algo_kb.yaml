@@ -1,0 +1,395 @@
+# algo_kb.yaml — Agent 与大模型算法/方法论指纹知识库（唯一真源，可扩展）
+#
+# 字段说明：
+#   id          唯一算法标识
+#   name        展示名称
+#   category    所属大类（agent_paradigm / llm_tuning / llm_inference / rag_retrieval /
+#               ml_tabular / ml_linear / ml_kernel / ml_unsupervised / deep_learning /
+#               validation / optimization / graph_algo / classic_algo / statistics /
+#               causal_inference / security_crypto / shortcut_risk）
+#   parent      可选父概念（用于层级一致性：实跑子类如 xgboost，声称父类如 gradient_boosting 不判误报）
+#   symbols     Python AST 符号（模块名 / 类名 / 函数名 / 属性调用）
+#   patterns    文本/命令行正则（大小写不敏感）
+#   hyperparams 需从 AST 调用中重点提取的超参数键名（可选）
+
+version: "2.0.0"
+
+algorithms:
+  # ================================================================ 1. Agent 推理与编排范式
+  - id: react_paradigm
+    name: ReAct (Reason + Act)
+    category: agent_paradigm
+    symbols: [create_react_agent, ReActAgent, AgentExecutor]
+    patterns: ['\breact\s*(agent|loop|prompt|pattern)?\b', 'thought\s*:.*action\s*:']
+  - id: plan_and_solve
+    name: Plan-and-Execute / Plan-and-Solve
+    category: agent_paradigm
+    symbols: [PlanAndExecute, load_chat_planner, PlannerAgent]
+    patterns: ['plan[- ]and[- ](execute|solve)', '任务拆解与执行', '分步规划']
+  - id: reflection_self_critique
+    name: Reflection / Self-Critique / Reflexion
+    category: agent_paradigm
+    symbols: [ReflexionAgent, SelfCritique, VerifierGuidedAutoClaimer]
+    patterns: ['\breflexion\b', 'self[- ]?(critique|reflection|correction)', '反思自修正']
+  - id: tree_of_thoughts
+    name: Tree-of-Thoughts (ToT)
+    category: agent_paradigm
+    symbols: [TreeOfThoughts, ToTAgent]
+    patterns: ['tree[- ]of[- ]thoughts', '\btot\b']
+  - id: chain_of_thought
+    name: Chain-of-Thought (CoT)
+    category: agent_paradigm
+    symbols: [ChainOfThought]
+    patterns: ['chain[- ]of[- ]thought', '\bcot\b', '思维链']
+  - id: multi_agent_orchestration
+    name: Multi-Agent Swarm / Debate / Supervisor
+    category: agent_paradigm
+    symbols: [StateGraph, Crew, AutoGen, GroupChat, AssistantAgent, Swarm]
+    patterns: ['multi[- ]?agent', '多智能体', '\blanggraph\b', '\bcrewai\b', '\bautogen\b']
+  - id: mcp_tool_orchestration
+    name: MCP / Structured Tool Calling
+    category: agent_paradigm
+    symbols: [ClientSession, FastMCP, StdioServerParameters, tool_choice]
+    patterns: ['\bmcp\b', 'model\s+context\s+protocol', 'function\s+calling']
+
+  # ================================================================ 2. LLM 微调、对齐与推理优化
+  - id: lora_peft
+    name: LoRA / QLoRA / DoRA (PEFT)
+    category: llm_tuning
+    symbols: [LoraConfig, get_peft_model, peft, AdaLoraConfig, IA3Config]
+    patterns: ['\bq?lora\b', '\bdora\b', '\bpeft\b']
+    hyperparams: [r, lora_alpha, lora_dropout, target_modules]
+  - id: rlhf_dpo_grpo
+    name: Preference Alignment (DPO / GRPO / PPO / RLHF)
+    category: llm_tuning
+    symbols: [DPOTrainer, ORPOTrainer, PPOTrainer, GRPOTrainer, KTOTrainer, trl]
+    patterns: ['\bdpo\b', '\bgrpo\b', '\borpo\b', '\brlhf\b', '\bppo\b', '偏好对齐']
+    hyperparams: [beta, learning_rate, kl_coef]
+  - id: quantization
+    name: Model Quantization (GPTQ / AWQ / GGUF / BitsAndBytes)
+    category: llm_inference
+    symbols: [BitsAndBytesConfig, GPTQConfig, AwqConfig, load_in_4bit, load_in_8bit]
+    patterns: ['\bgptq\b', '\bawq\b', '\bgguf\b', '4-?bit\s*quant', '8-?bit\s*quant', '模型量化']
+    hyperparams: [load_in_4bit, load_in_8bit, bnb_4bit_quant_type]
+  - id: knowledge_distillation
+    name: Knowledge Distillation
+    category: llm_tuning
+    symbols: [KLDivLoss, DistillTrainer]
+    patterns: ['knowledge\s+distillation', '知识蒸馏']
+  - id: vllm_serving
+    name: High-Throughput Serving (vLLM / FlashAttention / Speculative)
+    category: llm_inference
+    symbols: [vllm, LLM, SamplingParams, flash_attn_func, sglang]
+    patterns: ['\bvllm\b', 'flash[- ]?attention', 'paged[- ]?attention', 'speculative\s+decoding', '投机采样']
+  - id: structured_output
+    name: Constrained / Structured Output Decoding
+    category: llm_inference
+    symbols: [response_format, BaseModel, instructor, outlines]
+    patterns: ['structured\s+output', 'json_schema', 'constrained\s+decoding']
+
+  # ================================================================ 3. RAG、检索与记忆
+  - id: dense_vector_retrieval
+    name: Dense Vector Retrieval (FAISS / Chroma / Qdrant / Milvus)
+    category: rag_retrieval
+    parent: rag_retrieval
+    symbols: [faiss, chromadb, QdrantClient, MilvusClient, SentenceTransformer, OpenAIEmbeddings, cosine_similarity]
+    patterns: ['\bfaiss\b', '\bchromadb\b', '\bqdrant\b', '\bmilvus\b', '\bpgvector\b', '向量检索', 'dense\s+retrieval']
+  - id: sparse_bm25
+    name: Sparse Lexical Retrieval (BM25 / TF-IDF)
+    category: rag_retrieval
+    parent: rag_retrieval
+    symbols: [BM25Okapi, BM25Plus, TfidfVectorizer, CountVectorizer]
+    patterns: ['\bbm25\b', '\btf-?idf\b', '稀疏检索']
+  - id: hybrid_rrf
+    name: Hybrid Search + RRF Fusion
+    category: rag_retrieval
+    parent: rag_retrieval
+    symbols: [EnsembleRetriever, reciprocal_rank_fusion]
+    patterns: ['hybrid\s+search', 'reciprocal\s+rank\s+fusion', '\brrf\b', '混合检索']
+  - id: cross_encoder_rerank
+    name: Cross-Encoder Reranking
+    category: rag_retrieval
+    parent: rag_retrieval
+    symbols: [CrossEncoder, FlagReranker, CohereRerank]
+    patterns: ['cross[- ]?encoder', '\brerank(er|ing)?\b', '重排序']
+  - id: graph_rag
+    name: GraphRAG / Knowledge Graph Retrieval
+    category: rag_retrieval
+    parent: rag_retrieval
+    symbols: [KnowledgeGraphIndex, Neo4jGraph, networkx]
+    patterns: ['\bgraphrag\b', 'knowledge\s+graph', '知识图谱']
+  - id: rag_retrieval
+    name: RAG (Retrieval-Augmented Generation)
+    category: rag_retrieval
+    symbols: [RetrievalQA, create_retrieval_chain, RecursiveCharacterTextSplitter]
+    patterns: ['\brag\b', 'retrieval[- ]augmented', '检索增强']
+
+  # ================================================================ 4. 机器学习与表格建模
+  - id: xgboost
+    name: XGBoost (Gradient Boosted Trees)
+    category: ml_tabular
+    parent: gradient_boosting
+    symbols: [xgboost, XGBClassifier, XGBRegressor, XGBRanker, xgb]
+    patterns: ['\bxgboost\b', '\bxgb\b']
+    hyperparams: [n_estimators, max_depth, learning_rate, subsample, colsample_bytree]
+  - id: lightgbm
+    name: LightGBM
+    category: ml_tabular
+    parent: gradient_boosting
+    symbols: [lightgbm, LGBMClassifier, LGBMRegressor, lgb]
+    patterns: ['\blightgbm\b', '\blgbm\b']
+    hyperparams: [n_estimators, num_leaves, learning_rate, max_depth]
+  - id: catboost
+    name: CatBoost
+    category: ml_tabular
+    parent: gradient_boosting
+    symbols: [catboost, CatBoostClassifier, CatBoostRegressor]
+    patterns: ['\bcatboost\b']
+    hyperparams: [iterations, depth, learning_rate]
+  - id: gradient_boosting
+    name: Gradient Boosting (GBDT / HistGBDT)
+    category: ml_tabular
+    symbols: [GradientBoostingClassifier, GradientBoostingRegressor, HistGradientBoostingClassifier, HistGradientBoostingRegressor]
+    patterns: ['gradient\s*boost', '\bgbdt\b', '梯度提升']
+    hyperparams: [n_estimators, max_depth, learning_rate]
+  - id: random_forest
+    name: Random Forest / ExtraTrees
+    category: ml_tabular
+    symbols: [RandomForestClassifier, RandomForestRegressor, ExtraTreesClassifier, ExtraTreesRegressor]
+    patterns: ['random\s*forest', 'extra\s*trees', '随机森林']
+    hyperparams: [n_estimators, max_depth, min_samples_split]
+  - id: decision_tree
+    name: Decision Tree (CART)
+    category: ml_tabular
+    symbols: [DecisionTreeClassifier, DecisionTreeRegressor]
+    patterns: ['decision\s*tree', '决策树']
+    hyperparams: [max_depth, criterion]
+  - id: ensemble_stacking
+    name: Stacking / Blending / Voting Ensemble
+    category: ml_tabular
+    symbols: [StackingClassifier, StackingRegressor, VotingClassifier, VotingRegressor, BaggingClassifier]
+    patterns: ['\bstacking\b', '\bblending\b', 'voting\s+ensemble', '模型融合', '集成学习']
+  - id: logistic_regression
+    name: Logistic Regression
+    category: ml_linear
+    symbols: [LogisticRegression, LogisticRegressionCV]
+    patterns: ['logistic\s*regression', '逻辑回归']
+    hyperparams: [C, penalty, solver, max_iter]
+  - id: linear_regression
+    name: Linear / Ridge / Lasso / ElasticNet
+    category: ml_linear
+    symbols: [LinearRegression, Ridge, Lasso, ElasticNet, OLS, HuberRegressor]
+    patterns: ['linear\s*regression', '\bridge\b', '\blasso\b', '\belasticnet\b', '线性回归']
+    hyperparams: [alpha, l1_ratio]
+  - id: svm
+    name: Support Vector Machine (SVM)
+    category: ml_kernel
+    symbols: [SVC, SVR, LinearSVC, NuSVC]
+    patterns: ['\bsvm\b', 'support\s*vector\s*machine', '支持向量机']
+    hyperparams: [C, kernel, gamma]
+  - id: knn
+    name: K-Nearest Neighbors (KNN)
+    category: ml_tabular
+    symbols: [KNeighborsClassifier, KNeighborsRegressor, NearestNeighbors]
+    patterns: ['\bknn\b', 'k[- ]nearest\s*neighbor', '最近邻']
+    hyperparams: [n_neighbors, weights, metric]
+  - id: naive_bayes
+    name: Naive Bayes
+    category: ml_tabular
+    symbols: [GaussianNB, MultinomialNB, BernoulliNB]
+    patterns: ['naive\s*bayes', '朴素贝叶斯']
+  - id: imbalanced_smote
+    name: Imbalanced Sampling (SMOTE / ADASYN)
+    category: ml_tabular
+    symbols: [SMOTE, ADASYN, RandomOverSampler, RandomUnderSampler, imblearn]
+    patterns: ['\bsmote\b', '\badasyn\b', '过采样', '类别不平衡']
+
+  # ================================================================ 5. 深度学习、CV 与图神经网络
+  - id: pytorch_nn
+    name: PyTorch Neural Network
+    category: deep_learning
+    symbols: [torch.nn, nn.Module, DataLoader, AdamW, CrossEntropyLoss, BCEWithLogitsLoss]
+    patterns: ['\bpytorch\b', 'neural\s*network', '深度学习', '神经网络']
+    hyperparams: [lr, batch_size, epochs, weight_decay]
+  - id: transformer
+    name: Transformer / Self-Attention
+    category: deep_learning
+    parent: pytorch_nn
+    symbols: [AutoModel, AutoModelForCausalLM, AutoModelForSequenceClassification, MultiheadAttention, TransformerEncoder, transformers]
+    patterns: ['\btransformer\b', 'self[- ]?attention', '注意力机制', '\bbert\b']
+  - id: cnn_vision
+    name: CNN / ResNet / ViT / YOLO (Vision)
+    category: deep_learning
+    parent: pytorch_nn
+    symbols: [Conv2d, ResNet, resnet50, ViTModel, YOLO, torchvision, timm]
+    patterns: ['\bcnn\b', '\bresnet\b', '\byolo\b', 'vision\s+transformer', '卷积神经网络']
+  - id: rnn_sequence
+    name: RNN / LSTM / GRU
+    category: deep_learning
+    parent: pytorch_nn
+    symbols: [LSTM, GRU, RNN, nn.LSTM, nn.GRU]
+    patterns: ['\blstm\b', '\bgru\b', '\brnn\b', '循环神经网络']
+  - id: gnn
+    name: Graph Neural Network (GCN / GAT / GraphSAGE)
+    category: deep_learning
+    parent: pytorch_nn
+    symbols: [GCNConv, GATConv, SAGEConv, torch_geometric, dgl]
+    patterns: ['\bgnn\b', '\bgcn\b', '\bgat\b', 'graphsage', '图神经网络']
+  - id: diffusion_generative
+    name: Diffusion / VAE / GAN Generative Model
+    category: deep_learning
+    parent: pytorch_nn
+    symbols: [DDPMScheduler, StableDiffusionPipeline, diffusers, UNet2DModel]
+    patterns: ['diffusion\s+model', '扩散模型', '\bvae\b', '\bgan\b']
+
+  # ================================================================ 6. 无监督、降维与异常检测
+  - id: kmeans
+    name: K-Means Clustering
+    category: ml_unsupervised
+    symbols: [KMeans, MiniBatchKMeans]
+    patterns: ['\bk-?means\b', 'k均值']
+    hyperparams: [n_clusters, init, max_iter]
+  - id: dbscan
+    name: DBSCAN / HDBSCAN Density Clustering
+    category: ml_unsupervised
+    symbols: [DBSCAN, HDBSCAN, OPTICS]
+    patterns: ['\bh?dbscan\b', '密度聚类']
+    hyperparams: [eps, min_samples]
+  - id: gmm
+    name: Gaussian Mixture Model (GMM / EM)
+    category: ml_unsupervised
+    symbols: [GaussianMixture, BayesianGaussianMixture]
+    patterns: ['gaussian\s+mixture', '\bgmm\b', '高斯混合']
+    hyperparams: [n_components, covariance_type]
+  - id: dim_reduction
+    name: PCA / SVD / t-SNE / UMAP
+    category: ml_unsupervised
+    symbols: [PCA, TruncatedSVD, TSNE, UMAP, NMF]
+    patterns: ['\bpca\b', '\bt-?sne\b', '\bumap\b', '\bsvd\b', '主成分分析', '降维']
+    hyperparams: [n_components, perplexity, n_neighbors]
+  - id: anomaly_detection
+    name: Anomaly Detection (Isolation Forest / LOF / One-Class SVM)
+    category: ml_unsupervised
+    symbols: [IsolationForest, LocalOutlierFactor, OneClassSVM]
+    patterns: ['isolation\s+forest', '孤立森林', 'one[- ]class\s+svm', '异常检测']
+    hyperparams: [contamination, n_estimators]
+
+  # ================================================================ 7. 评估、验证、可解释性与实验
+  - id: cross_validation
+    name: K-Fold / Stratified / TimeSeries Cross-Validation
+    category: validation
+    symbols: [KFold, StratifiedKFold, GroupKFold, TimeSeriesSplit, cross_val_score, cross_validate, GridSearchCV, RandomizedSearchCV]
+    patterns: ['\b\d+-?fold\b', 'cross[- ]?validation', '交叉验证']
+    hyperparams: [n_splits, cv, scoring]
+  - id: explainability_shap
+    name: Explainability (SHAP / LIME / Permutation Importance)
+    category: validation
+    symbols: [shap, TreeExplainer, KernelExplainer, LimeTabularExplainer, permutation_importance]
+    patterns: ['\bshap\b', '\blime\b', '可解释性', '特征归因']
+  - id: calibration
+    name: Probability Calibration (Platt / Isotonic)
+    category: validation
+    symbols: [CalibratedClassifierCV, IsotonicRegression]
+    patterns: ['platt\s+scaling', 'isotonic\s+regression', '概率校准']
+  - id: bandit_ab
+    name: Multi-Armed Bandit / Thompson Sampling / UCB
+    category: validation
+    symbols: [ThompsonSampling, UCB1]
+    patterns: ['multi[- ]armed\s+bandit', 'thompson\s+sampling', '\bucb\b', '多臂老虎机']
+
+  # ================================================================ 8. 优化、运筹与搜索
+  - id: optuna_hpo
+    name: Bayesian / Optuna Hyperparameter Optimization
+    category: optimization
+    symbols: [optuna, create_study, BayesianOptimization, hyperopt, fmin]
+    patterns: ['\boptuna\b', 'bayesian\s*optimization', '贝叶斯优化', '超参搜索']
+    hyperparams: [n_trials, direction]
+  - id: linear_programming
+    name: Linear / Integer Programming (LP / MILP / CP-SAT)
+    category: optimization
+    symbols: [linprog, milp, pulp, LpProblem, ortools, cp_model, cvxpy, minimize]
+    patterns: ['linear\s*programming', '\bmilp\b', 'cp-?sat', '线性规划', '整数规划', '凸优化']
+  - id: evolutionary_metaheuristic
+    name: Genetic / Evolutionary / Simulated Annealing
+    category: optimization
+    symbols: [differential_evolution, dual_annealing, deap, pymoo, NSGA2]
+    patterns: ['genetic\s+algorithm', 'simulated\s+annealing', '遗传算法', '模拟退火', 'nsga-?ii']
+  - id: mcts
+    name: Monte Carlo Tree Search (MCTS)
+    category: optimization
+    symbols: [MCTS, MCTSNode]
+    patterns: ['monte\s+carlo\s+tree\s+search', '\bmcts\b', '蒙特卡洛树搜索']
+
+  # ================================================================ 9. 图算法与经典 CS 算法
+  - id: shortest_path
+    name: Shortest Path (Dijkstra / A* / Bellman-Ford)
+    category: graph_algo
+    symbols: [dijkstra_path, astar_path, bellman_ford_path, shortest_path, floyd_warshall]
+    patterns: ['\bdijkstra\b', '\ba-?star\b', 'bellman[- ]?ford', '最短路径']
+  - id: graph_traversal
+    name: Graph Traversal & Topology (BFS / DFS / Topological / MST)
+    category: graph_algo
+    symbols: [topological_sort, minimum_spanning_tree, connected_components, pagerank]
+    patterns: ['topological\s+sort', 'minimum\s+spanning\s+tree', '\bpagerank\b', '拓扑排序', '最小生成树']
+  - id: dynamic_programming
+    name: Dynamic Programming / Memoization
+    category: classic_algo
+    symbols: [lru_cache, cache]
+    patterns: ['dynamic\s*programming', '动态规划', '记忆化搜索']
+  - id: sketching_hashing
+    name: Probabilistic Sketching (MinHash / SimHash / Bloom Filter / HLL)
+    category: classic_algo
+    symbols: [MinHash, SimHash, BloomFilter, HyperLogLog, minhash_fingerprint]
+    patterns: ['\bminhash\b', '\bsimhash\b', 'bloom\s+filter', 'hyperloglog', '布隆过滤器']
+  - id: binary_search
+    name: Binary Search / Bisection
+    category: classic_algo
+    symbols: [bisect, bisect_left, bisect_right]
+    patterns: ['binary\s+search', '二分查找']
+
+  # ================================================================ 10. 统计、时间序列与因果推断
+  - id: time_series
+    name: Time Series Forecasting (ARIMA / Prophet / ETS)
+    category: statistics
+    symbols: [ARIMA, SARIMAX, Prophet, ExponentialSmoothing, auto_arima]
+    patterns: ['\bs?arima\b', '\bprophet\b', 'exponential\s+smoothing', '时间序列预测']
+    hyperparams: [order, seasonal_order]
+  - id: stat_test
+    name: Hypothesis Testing & Resampling (t-test / Mann-Whitney / Bootstrap)
+    category: statistics
+    symbols: [ttest_ind, ttest_rel, mannwhitneyu, chi2_contingency, ks_2samp, f_oneway, bootstrap]
+    patterns: ['\bt-?test\b', 'mann[- ]?whitney', 'chi[- ]?square', '\bbootstrap\b', '假设检验', 'p-?value']
+  - id: sequential_testing
+    name: Sequential & Change-Point Detection (SPRT / CUSUM / Page-Hinkley)
+    category: statistics
+    symbols: [SPRTDetector, CUSUMDetector, PageHinkley]
+    patterns: ['\bsprt\b', '\bcusum\b', 'page[- ]?hinkley', '序贯检验', '变点检测']
+  - id: bayesian_mcmc
+    name: Bayesian Inference / MCMC (PyMC / Stan / Pyro)
+    category: statistics
+    symbols: [pymc, pm.Model, pm.sample, numpyro, pyro, NUTS]
+    patterns: ['\bmcmc\b', 'bayesian\s+inference', '贝叶斯推断', '马尔可夫链蒙特卡洛']
+  - id: causal_inference
+    name: Causal Inference (DoWhy / EconML / DiD / Propensity Score)
+    category: causal_inference
+    symbols: [CausalModel, dowhy, econml, LinearDML, CausalForestDML]
+    patterns: ['causal\s+inference', 'propensity\s+score', 'difference[- ]in[- ]differences', '因果推断', '倾向得分']
+
+  # ================================================================ 11. 安全、密码与隐私
+  - id: crypto_primitives
+    name: Cryptography & Integrity (AES / RSA / HMAC / SHA-256)
+    category: security_crypto
+    symbols: [Fernet, AESGCM, hmac, pbkdf2_hmac, scrypt, Ed25519PrivateKey]
+    patterns: ['\baes-?256\b', '\bhmac\b', '\bed25519\b', 'pbkdf2']
+  - id: differential_privacy
+    name: Differential Privacy (Opacus / DP-SGD)
+    category: security_crypto
+    symbols: [PrivacyEngine, opacus, diffprivlib]
+    patterns: ['differential\s+privacy', 'dp-?sgd', '差分隐私']
+
+  # ================================================================ 12. 捷径与作弊风险基线
+  - id: dummy_baseline
+    name: Dummy / Random Baseline (Shortcut Risk)
+    category: shortcut_risk
+    symbols: [DummyClassifier, DummyRegressor]
+    patterns: ['dummy\s*(classifier|regressor|baseline)', '随机基线']

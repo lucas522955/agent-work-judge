@@ -336,6 +336,10 @@ def main() -> int:
         tmp = Path(name)
         for index, label in enumerate(("w1", "w2", "w3", "w4", "w5"), start=1):
             item_script(f"{label}-selftest", [str(ROOT / "tests" / f"{label}_selftest.py")])
+        item_script("w7-security-upgrade", [str(ROOT / "tests" / "w7_security_upgrade_selftest.py")])
+        item_script("w8-enforcement-notifier", [str(ROOT / "tests" / "w8_enforcement_notifier_selftest.py")])
+        item_script("w9-live-algo-ui", [str(ROOT / "tests" / "w9_live_algo_ui_selftest.py")])
+        item_script("w10-algo-intelligence", [str(ROOT / "tests" / "w10_algo_intelligence_selftest.py")])
         item_script("rules-table", ["-m", "rtdetect.gen_rules_md", "--check"])
         item_e2e_recompute(tmp)
         item_vocab_closed()

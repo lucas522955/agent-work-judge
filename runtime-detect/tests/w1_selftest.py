@@ -92,8 +92,8 @@ def section_config() -> None:
     config = load_config(ROOT / "detect_config.yaml")
     ids = sorted(config.rules)
     expected = sorted([f"MDL-0{i}" for i in range(1, 5)] + [f"QTA-0{i}" for i in range(1, 7)]
-                      + [f"BHV-0{i}" for i in range(1, 6)])
-    check("A1 规则表 15 条且 rule_id 齐全", ids == expected, f"{len(ids)} 条")
+                      + [f"BHV-0{i}" for i in range(1, 6)] + [f"SEC-0{i}" for i in range(1, 6)])
+    check("A1 规则表 20 条且 rule_id 齐全", ids == expected, f"{len(ids)} 条")
 
     bad_level = {"rules": [{"rule_id": "MDL-01", "category": "model", "level": "MEDIUM"}]}
     try:

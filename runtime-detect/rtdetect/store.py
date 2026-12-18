@@ -11,13 +11,50 @@
 from __future__ import annotations
 
 import json
+import os
 import re
+import threading
+import time
 from pathlib import Path
 
 from .hashing import sha256_bytes
 from .records import PerCallRecord, PerSessionRecord
 
 _ID_RE = re.compile(r"^[A-Za-z0-9._-]+$")
+_LOCK_GUARD = threading.Lock()
+_PATH_LOCKS: dict[str, threading.Lock] = {}
+
+
+def _lock_for(path: Path) -> threading.Lock:
+    key = str(path.resolve())
+    with _LOCK_GUARD:
+        lock = _PATH_LOCKS.get(key)
+        if lock is None:
+            lock = threading.Lock()
+            _PATH_LOCKS[key] = lock
+        return lock
+
+
+def _atomic_write_bytes(path: Path, data: bytes) -> None:
+    """原子覆写：先写同目录临时文件再 os.replace，避免并发读到半截 JSON（含 Windows 短暂占用重试）。"""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_name(f".{path.name}.{os.getpid()}.{threading.get_ident()}.tmp")
+    try:
+        tmp.write_bytes(data)
+        for attempt in range(6):
+            try:
+                os.replace(tmp, path)
+                return
+            except PermissionError:
+                if attempt == 5:
+                    raise
+                time.sleep(0.005 * (attempt + 1))
+    finally:
+        if tmp.exists():
+            try:
+                tmp.unlink()
+            except OSError:
+                pass
 
 
 def _safe_id(value: str, what: str) -> str:
@@ -55,22 +92,24 @@ class RecordStore:
     # ---------------------------------------------------------------- 写
     def append_call(self, rec: PerCallRecord) -> Path:
         path = self.calls_path(rec.session_id)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("ab") as fh:
-            fh.write(_dump(rec.to_dict()))
+        with _lock_for(path):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with path.open("ab") as fh:
+                fh.write(_dump(rec.to_dict()))
         return path
 
     def append_event(self, session_id: str, payload: dict) -> Path:
         path = self.events_path(session_id)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        with path.open("ab") as fh:
-            fh.write(_dump(payload))
+        with _lock_for(path):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with path.open("ab") as fh:
+                fh.write(_dump(payload))
         return path
 
     def write_session(self, rec: PerSessionRecord) -> Path:
         path = self.session_path(rec.session_id)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(_dump(rec.to_dict()))
+        with _lock_for(path):
+            _atomic_write_bytes(path, _dump(rec.to_dict()))
         return path
 
     def write_snapshot(self, session_id: str, request_id: str, payload: dict) -> str | None:
@@ -79,22 +118,23 @@ class RecordStore:
             return None
         rid = _safe_id(request_id, "request_id")
         path = self.session_dir(session_id) / "snapshots" / f"{rid}.json"
-        path.parent.mkdir(parents=True, exist_ok=True)
         raw = _dump(payload)
-        if len(raw) <= self.max_snapshot_bytes:
-            path.write_bytes(raw)
-            return str(path)
-        head = raw[: self.max_snapshot_bytes].decode("utf-8", errors="replace")
-        path.write_bytes(
-            _dump(
-                {
-                    "truncated": True,
-                    "original_bytes": len(raw),
-                    "sha256": sha256_bytes(raw),
-                    "raw_head": head,
-                }
+        with _lock_for(path):
+            if len(raw) <= self.max_snapshot_bytes:
+                _atomic_write_bytes(path, raw)
+                return str(path)
+            head = raw[: self.max_snapshot_bytes].decode("utf-8", errors="replace")
+            _atomic_write_bytes(
+                path,
+                _dump(
+                    {
+                        "truncated": True,
+                        "original_bytes": len(raw),
+                        "sha256": sha256_bytes(raw),
+                        "raw_head": head,
+                    }
+                ),
             )
-        )
         return str(path)
 
     # ---------------------------------------------------------------- 读（复核用）

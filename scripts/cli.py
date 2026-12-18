@@ -165,6 +165,14 @@ def main() -> int:
     judge.add_argument("--out", required=True)
     judge.add_argument("--claims", required=True, help="Agent 确认的 claims.json")
 
+    auto_judge = sub.add_parser(
+        "auto-judge",
+        help="Neuro-Symbolic 自动评估：prepare → auto-claim（自修正）→ judge → verify",
+    )
+    auto_judge.add_argument("--case", required=True)
+    auto_judge.add_argument("--out", required=True)
+    auto_judge.add_argument("--max-rounds", type=int, default=3, help="符号自修正最大轮数，默认 3")
+
     render_cmd = sub.add_parser("render", help="由 judgement.json 重新渲染 report.md 与 report.html")
     render_cmd.add_argument("--judgement", required=True)
     render_cmd.add_argument("--out", help="输出路径，默认与 judgement.json 同目录")
@@ -188,12 +196,20 @@ def main() -> int:
     ui_cmd.add_argument("--case-root", default="cases", help="case 根目录，默认 cases")
     ui_cmd.add_argument("--host", default="127.0.0.1")
 
+    live_ui_cmd = sub.add_parser("live-ui", help="本机起实时监测 Studio UI（同步展示运行中 Agent、算法指纹与一键 AWJ 审计）")
+    live_ui_cmd.add_argument("--rt-runs", default="runtime-detect/runs", help="runtime-detect 落盘根目录")
+    live_ui_cmd.add_argument("--port", type=int, default=8780)
+    live_ui_cmd.add_argument("--host", default="127.0.0.1")
+
     args = parser.parse_args()
     try:
         if args.command == "prepare":
             return pipeline.cmd_prepare(args)
         if args.command == "judge":
             return pipeline.cmd_judge(args)
+        if args.command == "auto-judge":
+            import auto_claimer
+            return auto_claimer.cmd_auto_judge(args)
         if args.command == "render":
             return cmd_render(args)
         if args.command == "verify":
@@ -201,6 +217,12 @@ def main() -> int:
         if args.command == "ui":
             import ui
             return ui.cmd_ui(args)
+        if args.command == "live-ui":
+            rt_root = str(ROOT / "runtime-detect")
+            if rt_root not in sys.path:
+                sys.path.insert(0, rt_root)
+            from rtdetect.live_ui import serve_live_ui
+            return serve_live_ui(args.rt_runs, host=args.host, port=args.port)
         if args.command == "gen-md":
             import gen_rules_md
             return gen_rules_md.run(args.references, args.check)

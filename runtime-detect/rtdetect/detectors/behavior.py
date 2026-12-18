@@ -109,7 +109,7 @@ class BehaviorDetector:
             comparable: list[dict] = []
             for record in records:
                 shingles = (record.get("evidence") or {}).get("output_shingles")
-                if isinstance(shingles, dict) and shingles.get("fingerprints"):
+                if isinstance(shingles, dict) and (shingles.get("fingerprints") or shingles.get("minhash")):
                     comparable.append(record)
                 else:
                     result.markers.append({
