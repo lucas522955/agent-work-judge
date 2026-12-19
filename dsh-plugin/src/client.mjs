@@ -11,9 +11,7 @@
 import { BridgeClient } from './bridge-client.mjs';
 
 export const name = 'agent-work-judge-ui';
-export const inject = {
-  optional: ['slots'],
-};
+export const inject = [];
 
 const STYLES = `
 :host { all: initial; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }

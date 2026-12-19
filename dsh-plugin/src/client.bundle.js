@@ -11,7 +11,7 @@ window.__ModuleLoader__.load({
     }
 
     const name = "dsh-plugin-agent-work-judge";
-    const inject = { optional: ["slots"] };
+    const inject = ["slots"];
 
     const STYLES = `
 :host { all: initial; font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
@@ -182,18 +182,25 @@ window.__ModuleLoader__.load({
       let unmount = null;
       let hostEl = null;
 
-      if (ctx && ctx.slots && typeof ctx.slots.register === "function" && React && React.createElement) {
-        const Overlay = () =>
-          React.createElement("div", {
+      if (ctx && ctx.slots && typeof ctx.slots.inject === "function" && typeof ctx.slots.register === "function" && React && React.createElement) {
+        const Overlay = () => {
+          const ref = React.useRef(null);
+          React.useEffect(() => {
+            if (!ref.current) return undefined;
+            return mountJudgeOverlay(ref.current, cfg);
+          }, []);
+          return React.createElement("div", {
             "data-awj-slot": cfg.slot,
-            ref: (el) => {
-              if (el && !el.__awjMounted) {
-                el.__awjMounted = true;
-                unmount = mountJudgeOverlay(el, cfg);
-              }
-            },
+            ref,
           });
-        ctx.slots.register(cfg.slot, Overlay, { id: "agent-work-judge-overlay", order: 90 });
+        };
+        ctx.slots.inject(cfg.slot, function* () {
+          yield ctx.slots.register({
+            name: cfg.slot,
+            id: "agent-work-judge",
+            order: 1100,
+          }, Overlay);
+        });
       } else if (typeof document !== "undefined" && document.body) {
         hostEl = document.createElement("div");
         hostEl.id = "dsh-awj-overlay-root";

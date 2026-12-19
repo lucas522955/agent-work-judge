@@ -17,9 +17,7 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, '..', '..');
 
 export const name = 'agent-work-judge';
-export const inject = {
-  optional: ['tools', 'llm', 'session'],
-};
+export const inject = [];
 
 function sanitizeSessionId(raw) {
   const cleaned = String(raw || 'dsh-default').replace(/[^A-Za-z0-9._-]/g, '_');
