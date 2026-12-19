@@ -1,0 +1,47 @@
+{
+  "name": "dsh-plugin-agent-work-judge",
+  "version": "2.0.0",
+  "description": "DeepSeek Harness (dsh) plugin for agent-work-judge: real-time security guard (SEC-01~05), 64-algorithm AST profiler, SPRT/MinHash detection, Neuro-Symbolic auto-judge, and native DSH Web UI overlay panel.",
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/lucas522955/agent-work-judge.git"
+  },
+  "main": "./dsh-plugin/src/index.mjs",
+  "exports": {
+    ".": "./dsh-plugin/src/index.mjs",
+    "./client": "./dsh-plugin/src/client.mjs",
+    "./bridge-client": "./dsh-plugin/src/bridge-client.mjs",
+    "./cordis.patch.yml": "./cordis.patch.yml"
+  },
+  "keywords": [
+    "dsh",
+    "dsh-plugin",
+    "deepseek-harness",
+    "cordis",
+    "agent-work-judge",
+    "agent-security",
+    "algorithm-profiler"
+  ],
+  "dsh": {
+    "manifestVersion": 1,
+    "bundle": {
+      "patch": "./cordis.patch.yml",
+      "listedByDefault": true
+    },
+    "client": {
+      "platform": "web",
+      "entry": "./dsh-plugin/src/client.mjs",
+      "inject": [
+        "@deepseek-ai/dsh-client-ui-slots"
+      ]
+    }
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  },
+  "scripts": {
+    "test": "node ./dsh-plugin/tests/plugin.test.mjs"
+  }
+}
