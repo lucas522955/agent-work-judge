@@ -134,8 +134,9 @@ export function apply(ctx, rawConfig = {}) {
   });
 
   // ---------------------------------------------------------------- 2. 注册原生 DSH Agent 工具
-  if (ctx?.tools && typeof ctx.tools.register === 'function') {
-    ctx.tools.register({
+  const registerTools = (toolsSvc) => {
+    if (!toolsSvc || typeof toolsSvc.register !== 'function') return;
+    toolsSvc.register({
       name: 'awj_session_status',
       description: 'Query live Agent Work Judge security alerts, RuntimeGuard status, and KPI metrics for a session.',
       parameters: {
@@ -158,7 +159,7 @@ export function apply(ctx, rawConfig = {}) {
       },
     });
 
-    ctx.tools.register({
+    toolsSvc.register({
       name: 'awj_algorithm_profile',
       description: 'Inspect AST-detected algorithms, extracted hyperparameters, inferred agent paradigms, and method consistency diagnostics.',
       parameters: {
@@ -174,7 +175,7 @@ export function apply(ctx, rawConfig = {}) {
       },
     });
 
-    ctx.tools.register({
+    toolsSvc.register({
       name: 'awj_auto_judge',
       description: 'Export the live session to an AWJ case and run Neuro-Symbolic auto-judge to produce judgement.json and report.html.',
       parameters: {
@@ -189,6 +190,16 @@ export function apply(ctx, rawConfig = {}) {
         return { ...result, report_url: client.reportUrl(sid) };
       },
     });
+  };
+
+  if (typeof ctx?.inject === 'function') {
+    ctx.inject(['tools'], (subCtx) => {
+      registerTools(subCtx.tools);
+    });
+  } else if (typeof ctx?.get === 'function') {
+    registerTools(ctx.get('tools'));
+  } else if (ctx?.tools) {
+    registerTools(ctx.tools);
   }
 
   // ---------------------------------------------------------------- 3. Cordis 卸载清理
