@@ -1,6 +1,7 @@
 {
   "name": "dsh-plugin-agent-work-judge",
   "version": "2.0.0",
+  "icon": "./dsh-plugin/icon.svg",
   "description": "DeepSeek Harness (dsh) plugin for agent-work-judge: real-time security guard (SEC-01~05), 64-algorithm AST profiler, SPRT/MinHash detection, Neuro-Symbolic auto-judge, and native DSH Web UI overlay panel.",
   "type": "module",
   "license": "MIT",
@@ -41,7 +42,7 @@
   },
   "engines": {
     "node": ">=18.0.0",
-    "dsh": ">=0.2.0"
+    "dsh": ">=0.2.0-0 || >=0.3.0-0 || >=0.4.0-0"
   },
   "scripts": {
     "test": "node ./dsh-plugin/tests/plugin.test.mjs"
