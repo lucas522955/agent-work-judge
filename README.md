@@ -117,6 +117,19 @@ with AgentMonitor.start("sess-ml-01", enforce=True, auto_awj=True) as mon:
 python awj.py live-ui --rt-runs runtime-detect/runs --port 8780
 ```
 
+## DeepSeek Harness (`dsh`) 官方生态插件适配（`dsh-plugin/`）
+
+仓库内置完整 Cordis 插件包 [`dsh-plugin/`](dsh-plugin/README.md)，可直接安装到 [DeepSeek Harness](https://github.com/deepseek-ai/deepseek-harness) 中并融入其 Web UI（`http://127.0.0.1:3080`）：
+
+```bash
+dsh plugin --profile web add ./dsh-plugin
+npx @deepseek-ai/dsh web
+```
+
+- **服务端 Cordis 插件**（`dsh-plugin/src/index.mjs`）：自动拉起/回收 Python 桥接服务、实时采集 DSH 会话/工具/LLM 事件并支持 `enforce=true` 实时拦截，同时注册 3 个原生工具（`awj_session_status` / `awj_algorithm_profile` / `awj_auto_judge`）。
+- **Web UI 插件**（`dsh-plugin/src/client.mjs`）：注册至 DSH `shell.overlay` 槽位，Shadow DOM 隔离并自适应 DSH 主题变量，提供右下角状态胶囊 + 侧边审计抽屉（安全告警、64 算法画像、一键 AWJ Auto-Judge 与 `report.html` 预览）。
+- **端到端联调测试**：`node dsh-plugin/tests/plugin.test.mjs`。
+
 ## 结果展示 UI
 
 两种形态共用同一套详情页模板，零外部依赖（CSS / JS 全内联，不引 CDN 与外网字体）。
@@ -158,6 +171,7 @@ awj.py              根便捷入口（转发 scripts/cli.py）
 scripts/            离线规则引擎（cli + 各模块 + auto_claimer + rules.yaml 真源）
 runtime-detect/     在线监测与安全护栏（W1~W10：拦截留痕、MDL/QTA/BHV/SEC 20 条规则、
                     SPRT/CUSUM、MinHash、RuntimeGuard、AlertDispatcher、64 算法 KB、Live UI）
+dsh-plugin/         DeepSeek Harness (Cordis) 插件包与 Web UI 槽位适配器（零 npm 依赖）
 references/         7 份输入输出 schema + 判定规则表（与真源同源）
 cases/              五个冻结验收 case（干净 1 + 注入 4）
 runs/               五 case 的归档（judgement.json / report.md / report.html / claims / prepared）

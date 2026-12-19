@@ -52,3 +52,25 @@ jobs:
         run: python runtime-detect/tests/run_all.py
       - name: 量化对抗基准实验
         run: python runtime-detect/tests/benchmark_experiments.py
+
+  dsh-plugin:
+    name: dsh-plugin (${{ matrix.os }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    steps:
+      - uses: actions/checkout@v4
+      - name: 固定换行口径
+        run: git config core.autocrlf false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: 安装 Python 依赖
+        run: pip install -r requirements.txt
+      - name: DSH 插件 Node↔Python 端到端联调测试
+        run: node dsh-plugin/tests/plugin.test.mjs

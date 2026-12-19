@@ -15,12 +15,14 @@ from __future__ import annotations
 
 import json
 import sys
+import threading
 import urllib.parse
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from .bridge import export_session_to_awj_case
+from .live import AgentMonitor, GuardBlockedError
 from .store import RecordStore, _safe_id
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -353,18 +355,48 @@ def _run_awj_for_session(runs_root: Path, session_id: str) -> dict:
 
 def create_live_server(runs_root: str | Path, host: str = "127.0.0.1", port: int = 8780) -> ThreadingHTTPServer:
     root_path = Path(runs_root)
+    monitors: dict[str, AgentMonitor] = {}
+    monitors_lock = threading.Lock()
+
+    def _get_monitor(session_id: str, *, agent_id: str = "dsh-agent", enforce: bool = False) -> AgentMonitor:
+        sid = _safe_id(session_id, "session_id")
+        with monitors_lock:
+            mon = monitors.get(sid)
+            if mon is None:
+                mon = AgentMonitor(sid, agent_id=agent_id, root=root_path, enforce=enforce)
+                monitors[sid] = mon
+            return mon
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, fmt, *args):
             return None
 
+        def _send_cors(self) -> None:
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type")
+
+        def do_OPTIONS(self) -> None:
+            self.send_response(HTTPStatus.NO_CONTENT)
+            self._send_cors()
+            self.end_headers()
+
         def _send_json(self, payload: dict, status: int = 200) -> None:
             raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
             self.send_response(status)
+            self._send_cors()
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(raw)))
             self.end_headers()
             self.wfile.write(raw)
+
+        def _read_json_body(self) -> dict:
+            length = int(self.headers.get("Content-Length") or 0)
+            if length <= 0:
+                return {}
+            raw = self.rfile.read(length)
+            data = json.loads(raw.decode("utf-8"))
+            return data if isinstance(data, dict) else {}
 
         def do_GET(self) -> None:
             parsed = urllib.parse.urlparse(self.path)
@@ -372,10 +404,14 @@ def create_live_server(runs_root: str | Path, host: str = "127.0.0.1", port: int
             if path in ("/", "/index.html"):
                 raw = HTML_PAGE.encode("utf-8")
                 self.send_response(HTTPStatus.OK)
+                self._send_cors()
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(raw)))
                 self.end_headers()
                 self.wfile.write(raw)
+                return
+            if path == "/api/health":
+                self._send_json({"ok": True, "service": "agent-work-judge-live"})
                 return
             if path == "/api/sessions":
                 self._send_json({"sessions": _scan_sessions(root_path)})
@@ -395,6 +431,7 @@ def create_live_server(runs_root: str | Path, host: str = "127.0.0.1", port: int
                         return
                     raw = rpt.read_bytes()
                     self.send_response(HTTPStatus.OK)
+                    self._send_cors()
                     self.send_header("Content-Type", "text/html; charset=utf-8")
                     self.send_header("Content-Length", str(len(raw)))
                     self.end_headers()
@@ -416,6 +453,61 @@ def create_live_server(runs_root: str | Path, host: str = "127.0.0.1", port: int
         def do_POST(self) -> None:
             parsed = urllib.parse.urlparse(self.path)
             path = parsed.path
+            if path == "/api/ingest":
+                try:
+                    body = self._read_json_body()
+                    sid = str(body.get("session_id") or "")
+                    etype = str(body.get("event_type") or "")
+                    mon = _get_monitor(
+                        sid,
+                        agent_id=str(body.get("agent_id") or "dsh-agent"),
+                        enforce=bool(body.get("enforce", False)),
+                    )
+                    if etype == "tool_call":
+                        mon.tool_call(
+                            str(body.get("tool") or "tool"),
+                            body.get("args"),
+                            body.get("result"),
+                        )
+                    elif etype == "llm_call":
+                        req_body = body.get("request") if isinstance(body.get("request"), dict) else {
+                            "model": body.get("requested_model") or "deepseek-chat",
+                            "messages": [{"role": "user", "content": str(body.get("prompt") or "")}],
+                        }
+                        resp_body = body.get("response") if isinstance(body.get("response"), dict) else {
+                            "model": body.get("served_model") or body.get("requested_model") or "deepseek-chat",
+                            "choices": [{"message": {"content": str(body.get("output") or "")}}],
+                            "usage": body.get("usage") or {},
+                        }
+                        mon.llm_call(
+                            lambda _b, rb=resp_body: {"status": int(body.get("status", 200)), "headers": {}, "body": rb},
+                            body=req_body,
+                            upstream_provider=body.get("upstream_provider"),
+                            route=body.get("route") or "/v1/chat/completions",
+                        )
+                    elif etype == "progress":
+                        mon.progress(str(body.get("kind") or "step"), body.get("detail"))
+                    elif etype == "session_end":
+                        mon._status = "completed" if mon._status == "running" else mon._status
+                        if body.get("auto_awj"):
+                            mon.run_awj()
+                        else:
+                            mon.sync_state()
+                    else:
+                        self._send_json({"ok": False, "error": f"unknown event_type: {etype!r}"}, 400)
+                        return
+                    self._send_json({"ok": True, "allowed": True, "state": mon.state})
+                except GuardBlockedError as exc:
+                    self._send_json({
+                        "ok": False,
+                        "allowed": False,
+                        "reason": exc.verdict.reason,
+                        "retry_after_ms": exc.verdict.retry_after_ms,
+                    }, 403)
+                except ValueError as exc:
+                    self._send_json({"ok": False, "error": str(exc)}, 400)
+                return
+
             if path.startswith("/api/session/") and path.endswith("/auto-judge"):
                 sid = urllib.parse.unquote(path[len("/api/session/"):-len("/auto-judge")])
                 try:
