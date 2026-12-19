@@ -6,14 +6,16 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/lucas522955/agent-work-judge.git"
+    "url": "git+https://github.com/lucas522955/agent-work-judge.git"
   },
   "main": "./dsh-plugin/src/index.mjs",
   "exports": {
     ".": "./dsh-plugin/src/index.mjs",
-    "./client": "./dsh-plugin/src/client.mjs",
+    "./client": "./dsh-plugin/src/client.bundle.js",
+    "./client-esm": "./dsh-plugin/src/client.mjs",
     "./bridge-client": "./dsh-plugin/src/bridge-client.mjs",
-    "./cordis.patch.yml": "./cordis.patch.yml"
+    "./cordis.patch.yml": "./cordis.patch.yml",
+    "./package.json": "./package.json"
   },
   "keywords": [
     "dsh",
@@ -27,19 +29,19 @@
   "dsh": {
     "manifestVersion": 1,
     "bundle": {
-      "patch": "./cordis.patch.yml",
-      "listedByDefault": true
+      "patch": "./cordis.patch.yml"
     },
     "client": {
       "platform": "web",
-      "entry": "./dsh-plugin/src/client.mjs",
       "inject": [
         "@deepseek-ai/dsh-client-ui-slots"
-      ]
+      ],
+      "immediately": true
     }
   },
   "engines": {
-    "node": ">=18.0.0"
+    "node": ">=18.0.0",
+    "dsh": ">=0.2.0"
   },
   "scripts": {
     "test": "node ./dsh-plugin/tests/plugin.test.mjs"

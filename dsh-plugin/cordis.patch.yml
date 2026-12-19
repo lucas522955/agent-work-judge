@@ -1,22 +1,14 @@
 # DeepSeek Harness (dsh) Cordis Bundle Patch
-# 通过 `dsh plugin --profile web add ./dsh-plugin` 自动合并到目标 profile
-
-plugins:
-  - id: agent-work-judge-server
-    name: dsh-plugin-agent-work-judge
-    config:
-      bridgeUrl: "http://127.0.0.1:8780"
-      autoStartBridge: true
-      pythonBin: "python"
-      enforce: false
-      autoAwjOnSessionEnd: false
-      runsDir: "runtime-detect/runs"
-
-  - id: agent-work-judge-client-ui
-    name: dsh-plugin-agent-work-judge/client
-    platform: web
-    config:
-      bridgeUrl: "http://127.0.0.1:8780"
-      pollIntervalMs: 2000
-      slot: "shell.overlay"
-      defaultOpen: false
+- insert:
+    - id: agent-work-judge
+      name: dsh-plugin-agent-work-judge
+      config:
+        bridgeUrl: "http://127.0.0.1:8780"
+        autoStartBridge: true
+        pythonBin: "python"
+        enforce: false
+        autoAwjOnSessionEnd: false
+        runsDir: "runtime-detect/runs"
+        pollIntervalMs: 2000
+        slot: "shell.overlay"
+        defaultOpen: false

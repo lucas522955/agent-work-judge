@@ -1,24 +1,15 @@
-# DeepSeek Harness (dsh) Cordis Bundle Patch (Repository Root)
-# 支持在 DSH「添加插件」弹窗直接填入 GitHub 地址：
-#   https://github.com/lucas522955/agent-work-judge
-# 或本地目录路径一键安装。
-
-plugins:
-  - id: agent-work-judge-server
-    name: dsh-plugin-agent-work-judge
-    config:
-      bridgeUrl: "http://127.0.0.1:8780"
-      autoStartBridge: true
-      pythonBin: "python"
-      enforce: false
-      autoAwjOnSessionEnd: false
-      runsDir: "runtime-detect/runs"
-
-  - id: agent-work-judge-client-ui
-    name: dsh-plugin-agent-work-judge/client
-    platform: web
-    config:
-      bridgeUrl: "http://127.0.0.1:8780"
-      pollIntervalMs: 2000
-      slot: "shell.overlay"
-      defaultOpen: false
+# DeepSeek Harness (dsh) Cordis Bundle Patch
+# 顶层必须为 YAML 数组（- insert:），单行挂载服务端插件与同名浏览器客户端插件。
+- insert:
+    - id: agent-work-judge
+      name: dsh-plugin-agent-work-judge
+      config:
+        bridgeUrl: "http://127.0.0.1:8780"
+        autoStartBridge: true
+        pythonBin: "python"
+        enforce: false
+        autoAwjOnSessionEnd: false
+        runsDir: "runtime-detect/runs"
+        pollIntervalMs: 2000
+        slot: "shell.overlay"
+        defaultOpen: false
