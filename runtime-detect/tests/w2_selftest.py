@@ -200,8 +200,13 @@ def section_tokenizer() -> None:
     real = Tokenizer(config)
     if real.backend_available:
         est = real.estimate("hello world", "gpt-4o")
-        check("B6 真实 tiktoken 路径", est.tokens is not None and not est.approximate and est.provider == "tiktoken",
-              str(est.to_dict()))
+        if est.unavailable:
+            print("[SKIP] B6 真实 tiktoken 路径（已安装 tiktoken，但当前离线且无本地词表缓存，验证优雅降级）")
+            check("B6 离线无词表缓存时优雅降级为 unavailable", est.tokens is None and est.provider == "unavailable",
+                  str(est.to_dict()))
+        else:
+            check("B6 真实 tiktoken 路径", est.tokens is not None and not est.approximate and est.provider == "tiktoken",
+                  str(est.to_dict()))
     else:
         print("[SKIP] B6 真实 tiktoken 路径（本机未安装，缺失路径已由 B1 覆盖）")
 

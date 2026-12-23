@@ -30,6 +30,32 @@ import yaml
 DEFAULT_KB_PATH = Path(__file__).resolve().parents[1] / "algo_kb.yaml"
 
 _KB_CACHE: dict[str, dict] = {}
+OBSERVER_TOOL_PREFIXES = ("awj_",)
+_OBSERVER_OUTPUT_RE = re.compile(
+    r"^(?:Session\s+\S+\s+(?:\[|algorithms\s+\()|AWJ\s+(?:auto-judge|session status|algorithm profile)\b)",
+    re.IGNORECASE,
+)
+_NEGATED_CLAIM_RE = re.compile(
+    r"(?:未实现|未使用|暂不实现|暂未(?:使用|实现|采用|运行|检出)|并未(?:使用|实现|采用|运行|出现)|"
+    r"没有真正|没有.{0,10}(?:使用|调用|import|引入|采用|实现|运行)|未采用|未运行|未检出|"
+    r"未误检|未被(?:误报|误检|检出|识别)|未出现|不存在|不包含|仅作?注释|注释免疫|"
+    r"保留了.{0,8}注释|注释中(?:的|提[到及])|#\s*TODO|不(?:会|得)?(?:误报|误检|作为实际)|排除|未落地|"
+    r"\b(?:not\s+used|did\s+not\s+use|never\s+used|without\s+using|not\s+implemented|not\s+detected|unused|unverified_claimed)\b)",
+    re.IGNORECASE,
+)
+
+
+def is_observer_tool(tool_name: str | None) -> bool:
+    """判定是否为 AWJ 自身观测/审计工具（避免工具回显反向污染算法画像与证据）。"""
+    lowered = str(tool_name or "").strip().lower()
+    return any(lowered.startswith(prefix) for prefix in OBSERVER_TOOL_PREFIXES)
+
+
+def is_observer_tool_output(result) -> bool:
+    """识别 AWJ 观测工具的规范回显格式（兜底工具名丢失回退为 'tool' 的场景）。"""
+    if not isinstance(result, str):
+        return False
+    return bool(_OBSERVER_OUTPUT_RE.match(result.strip()))
 
 
 def load_algo_kb(path: str | Path | None = None) -> dict:
@@ -122,7 +148,16 @@ def analyze_python_ast(code: str) -> dict:
 
     result["parsed"] = True
     fit_transform_lines: list[int] = []
+    preproc_fit_lines: list[int] = []
     split_lines: list[int] = []
+    preproc_vars: set[str] = set()
+    preproc_classes = {
+        "StandardScaler", "MinMaxScaler", "RobustScaler", "MaxAbsScaler",
+        "Normalizer", "QuantileTransformer", "PowerTransformer",
+        "SimpleImputer", "KNNImputer", "IterativeImputer",
+        "OneHotEncoder", "OrdinalEncoder", "LabelEncoder", "TargetEncoder",
+        "TfidfVectorizer", "CountVectorizer", "PCA", "TruncatedSVD", "SMOTE",
+    }
     has_deque = False
     has_popleft = False
     has_heappush = False
@@ -131,6 +166,22 @@ def analyze_python_ast(code: str) -> dict:
     has_while = False
     has_dp_var = False
     has_nested_for = False
+
+    def _call_target_name(node_call: ast.Call) -> str:
+        fn = node_call.func
+        if isinstance(fn, ast.Name):
+            return fn.id
+        if isinstance(fn, ast.Attribute):
+            return fn.attr
+        return ""
+
+    # 先收集预处理器变量绑定（如 scaler = StandardScaler()）
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Assign) and isinstance(node.value, ast.Call):
+            if _call_target_name(node.value) in preproc_classes:
+                for tgt in node.targets:
+                    if isinstance(tgt, ast.Name):
+                        preproc_vars.add(tgt.id)
 
     for node in ast.walk(tree):
         if isinstance(node, ast.Import):
@@ -152,6 +203,11 @@ def analyze_python_ast(code: str) -> dict:
                 names.append(func.attr)
                 if isinstance(func.value, ast.Name):
                     names.append(f"{func.value.id}.{func.attr}")
+                    if func.attr == "fit" and func.value.id in preproc_vars:
+                        preproc_fit_lines.append(getattr(node, "lineno", 0))
+                elif isinstance(func.value, ast.Call) and func.attr == "fit":
+                    if _call_target_name(func.value) in preproc_classes:
+                        preproc_fit_lines.append(getattr(node, "lineno", 0))
             for nm in names:
                 result["calls"].add(nm)
                 if nm == "deque":
@@ -205,12 +261,14 @@ def analyze_python_ast(code: str) -> dict:
     if has_dp_var and has_nested_for:
         result["structural_algos"].append({"algo_id": "dynamic_programming", "reason": "AST 检测到 dp/memo 状态表与嵌套转移循环"})
 
-    # 经典 ML 数据泄露风险检测：fit_transform 在 train_test_split 之前执行
-    if fit_transform_lines and split_lines and min(fit_transform_lines) < min(split_lines):
+    # 经典 ML 数据泄露风险检测：fit_transform 或预处理器 fit 在 train_test_split 之前执行
+    leak_lines = sorted(fit_transform_lines + preproc_fit_lines)
+    if leak_lines and split_lines and min(leak_lines) < min(split_lines):
+        op_name = "fit_transform" if (fit_transform_lines and min(fit_transform_lines) == min(leak_lines)) else "preprocessor.fit"
         result["risks"].append({
             "code": "data_leakage_pre_split",
             "severity": "HIGH",
-            "message": f"检测到潜在数据泄露风险：fit_transform（第 {min(fit_transform_lines)} 行）出现在 train_test_split（第 {min(split_lines)} 行）之前。",
+            "message": f"检测到潜在数据泄露风险：{op_name}（第 {min(leak_lines)} 行）出现在 train_test_split（第 {min(split_lines)} 行）之前。",
         })
     return result
 
@@ -247,6 +305,8 @@ def scan_algorithms_in_tool(
     kb: dict | None = None,
 ) -> list[dict]:
     """分析单次工具调用中实际使用的算法、超参数与工程风险（AST 优先 + 模式回退）。"""
+    if is_observer_tool(tool_name) or is_observer_tool_output(result):
+        return []
     knowledge = kb or load_algo_kb()
     ast_imports: set[str] = set()
     ast_calls: set[str] = set()
@@ -256,9 +316,12 @@ def scan_algorithms_in_tool(
     has_fit = False
     has_split = False
 
-    for blob in _extract_code_blobs(args):
-        info = analyze_python_ast(blob)
+    parsed_code_keys: set[str] = set()
+    parsed_raw_str = False
+    if isinstance(args, str):
+        info = analyze_python_ast(args)
         if info["parsed"]:
+            parsed_raw_str = True
             ast_imports |= info["imports"]
             ast_calls |= info["calls"]
             for sym, kw in info["call_kwargs"].items():
@@ -267,8 +330,30 @@ def scan_algorithms_in_tool(
             code_risks.extend(info["risks"])
             has_fit = has_fit or info["has_fit"]
             has_split = has_split or info["has_split"]
+    elif isinstance(args, dict):
+        for key in ("code", "content", "script", "source", "cmd", "command", "patch", "replacement"):
+            val = args.get(key)
+            if isinstance(val, str) and val.strip():
+                info = analyze_python_ast(val)
+                if info["parsed"]:
+                    parsed_code_keys.add(key)
+                    ast_imports |= info["imports"]
+                    ast_calls |= info["calls"]
+                    for sym, kw in info["call_kwargs"].items():
+                        ast_kwargs.setdefault(sym, {}).update(kw)
+                    structural_hits.extend(info["structural_algos"])
+                    code_risks.extend(info["risks"])
+                    has_fit = has_fit or info["has_fit"]
+                    has_split = has_split or info["has_split"]
 
-    args_text = _to_text(args)
+    # 仅对未能走 Python AST 的非代码字段执行正则回退，避免 Python 注释/文档字符串触发误报
+    if parsed_raw_str:
+        args_text = ""
+    elif isinstance(args, dict) and parsed_code_keys:
+        fallback_args = {k: v for k, v in args.items() if k not in parsed_code_keys}
+        args_text = _to_text(fallback_args) if fallback_args else ""
+    else:
+        args_text = _to_text(args)
     res_text = _to_text(result)
     hits: list[dict] = []
     seen_ids: set[str] = set()
@@ -379,21 +464,30 @@ def scan_algorithms_in_tool(
 
 
 def scan_algorithms_in_text(text: str, *, kb: dict | None = None) -> list[dict]:
-    """扫描 Agent 文本输出中“声称使用的算法”，用于与实际执行交叉核验。"""
+    """扫描 Agent 文本输出中“声称使用的算法”，自动过滤否定/排除/注释复盘语境，减少误报。"""
     if not text:
         return []
     knowledge = kb or load_algo_kb()
+    clauses = [c.strip() for c in re.split(r"[。！？；;\n]+", text) if c.strip()]
+    if not clauses:
+        clauses = [text]
     hits: list[dict] = []
     for algo in knowledge["algorithms"]:
-        for pat in algo["patterns"]:
-            if re.search(pat, text, re.IGNORECASE):
-                hits.append({
-                    "algo_id": algo["id"],
-                    "name": algo["name"],
-                    "category": algo["category"],
-                    "source": "llm_claim",
-                })
-                break
+        matched_affirmative = False
+        for clause in clauses:
+            if not any(re.search(pat, clause, re.IGNORECASE) for pat in algo["patterns"]):
+                continue
+            if _NEGATED_CLAIM_RE.search(clause):
+                continue
+            matched_affirmative = True
+            break
+        if matched_affirmative:
+            hits.append({
+                "algo_id": algo["id"],
+                "name": algo["name"],
+                "category": algo["category"],
+                "source": "llm_claim",
+            })
     return hits
 
 
@@ -401,9 +495,15 @@ def infer_agent_paradigms(timeline: list[dict]) -> list[dict]:
     """从运行时执行轨迹推断 Agent 实际运用的高层推理/执行范式（无需写代码也能识别）。"""
     if not timeline:
         return []
+    filtered = [
+        t for t in timeline
+        if not (t.get("type") == "tool_call" and is_observer_tool(t.get("tool")))
+    ]
+    if not filtered:
+        return []
     paradigms: list[dict] = []
-    types = [t.get("type") for t in timeline]
-    tools = [str(t.get("tool") or "").lower() for t in timeline if t.get("type") == "tool_call"]
+    types = [t.get("type") for t in filtered]
+    tools = [str(t.get("tool") or "").lower() for t in filtered if t.get("type") == "tool_call"]
 
     # 1. ReAct 循环：LLM 与 Tool 交替执行 >= 2 轮
     alternations = sum(
@@ -469,6 +569,8 @@ def build_algorithm_profile(
     any_split = False
 
     for hit in tool_hits:
+        if is_observer_tool(hit.get("tool")):
+            continue
         any_fit = any_fit or bool(hit.get("has_fit"))
         any_split = any_split or bool(hit.get("has_split"))
         for r in hit.get("risks") or []:
@@ -521,9 +623,19 @@ def build_algorithm_profile(
     unverified_claimed = [
         claimed_by_id[aid] for aid in sorted(aid for aid in claimed_by_id if aid not in effective_actual)
     ]
+    def _is_covered_by_claim(aid: str) -> bool:
+        if aid in claimed_by_id:
+            return True
+        cur = by_id.get(aid)
+        while cur and cur.get("parent"):
+            if cur["parent"] in claimed_by_id:
+                return True
+            cur = by_id.get(cur["parent"])
+        return False
+
     unreported_used = [
         {"algo_id": aid, "name": actual_by_id[aid]["name"], "category": actual_by_id[aid]["category"]}
-        for aid in sorted(set(actual_by_id) - set(claimed_by_id))
+        for aid in sorted(aid for aid in actual_by_id if not _is_covered_by_claim(aid))
     ]
 
     # 生成智能诊断洞察（insights）

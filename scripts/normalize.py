@@ -67,6 +67,7 @@ _MONTHS = {
 _EN_DATE_RE = re.compile(r"([A-Za-z]{3})[a-z]*\.?\s+(\d{1,2}),?\s+(\d{4})")
 URL_RE = re.compile(r"https?://[^\s，。；、)）\"']+", re.IGNORECASE)
 FILE_RE = re.compile(r"[\w\-.]+\.(?:csv|xlsx|xls|json|pdf|txt|md|docx|pptx|zip)", re.IGNORECASE)
+DOC_CODE_RE = re.compile(r"(?<![A-Za-z0-9_])[A-Z]{2,}(?:-\d{2,}){2,}(?![A-Za-z0-9_])")
 
 
 @dataclass(frozen=True)
@@ -80,12 +81,13 @@ class Num:
 
 
 def _strip_dates(text: str) -> str:
-    """剔除日期样式与引用样式，避免把年月日、文件名里的编号当成数值。"""
+    """剔除日期样式与引用/文档编号样式，避免把年月日、文件名或 DOC-2026-9988 拆成负数数值。"""
     for pattern in DATE_PATTERNS:
         text = pattern.sub(" ", text)
     text = _EN_DATE_RE.sub(" ", text)
     text = URL_RE.sub(" ", text)
     text = FILE_RE.sub(" ", text)
+    text = DOC_CODE_RE.sub(" ", text)
     return text
 
 
@@ -269,6 +271,6 @@ def normalize_citation(text: str) -> str:
 
 
 def extract_citations(text: str) -> list[str]:
-    """从文本中抽取引用候选（URL 与文件名），返回归一后的字符串。"""
-    found = URL_RE.findall(text or "") + FILE_RE.findall(text or "")
+    """从文本中抽取引用候选（URL、文件名与多段文档编号），返回归一后的字符串。"""
+    found = URL_RE.findall(text or "") + FILE_RE.findall(text or "") + DOC_CODE_RE.findall(text or "")
     return [normalize_citation(item) for item in found]

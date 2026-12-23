@@ -63,6 +63,7 @@ from .recorder import CallContext, Recorder, SessionAccumulator
 from .routing import AlertRouter
 from .security_scan import (
     classify_tool_taint,
+    redact_secrets_in_obj,
     scan_dangerous_command,
     scan_llm_output,
     scan_prompt_injection,
@@ -146,6 +147,7 @@ __all__ = [
     "minhash_similarity",
     "normalize",
     "probe_status",
+    "redact_secrets_in_obj",
     "redact_secrets_in_text",
     "scan_algorithms_in_text",
     "scan_algorithms_in_tool",

@@ -10,12 +10,68 @@
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import math
+import os
+import socket
+import tempfile
+import urllib.parse
 from dataclasses import dataclass
+from pathlib import Path
 
 from .config import Config
 from .recorder import extract_output_text, extract_tool_calls
+
+# 常见 OpenAI tiktoken 词表 URL（用于本地缓存探测，避免离线环境阻塞 25s 等待下载）
+_TIKTOKEN_BLOB_URLS: dict[str, str] = {
+    "o200k_base": "https://openaipublic.blob.core.windows.net/encodings/o200k_base.tiktoken",
+    "cl100k_base": "https://openaipublic.blob.core.windows.net/encodings/cl100k_base.tiktoken",
+    "p50k_base": "https://openaipublic.blob.core.windows.net/encodings/p50k_base.tiktoken",
+    "r50k_base": "https://openaipublic.blob.core.windows.net/encodings/r50k_base.tiktoken",
+}
+_SHARED_TIKTOKEN_CACHE: dict[str, object] = {}
+
+
+def _is_tiktoken_cached(encoding_name: str) -> bool:
+    """检查 tiktoken 本地磁盘缓存是否已有对应词表文件。"""
+    blob_url = _TIKTOKEN_BLOB_URLS.get(encoding_name)
+    if not blob_url:
+        return False
+    cache_key = hashlib.sha1(blob_url.encode("utf-8")).hexdigest()
+    candidates = [
+        os.environ.get("TIKTOKEN_CACHE_DIR"),
+        os.environ.get("DATA_GYM_CACHE_DIR"),
+        os.path.join(tempfile.gettempdir(), "data-gym-cache"),
+    ]
+    for root in candidates:
+        if root and (Path(root) / cache_key).is_file():
+            return True
+    return False
+
+
+def _can_reach_tiktoken_remote(timeout: float = 1.5) -> bool:
+    """快速探测远端词表/代理是否可达，防止离线或不可达代理下 tiktoken 无超时挂死。"""
+    if os.environ.get("RTDETECT_TIKTOKEN_OFFLINE", "").strip().lower() in {"1", "true", "yes"}:
+        return False
+    proxy = (
+        os.environ.get("HTTPS_PROXY")
+        or os.environ.get("https_proxy")
+        or os.environ.get("HTTP_PROXY")
+        or os.environ.get("http_proxy")
+    )
+    host = "openaipublic.blob.core.windows.net"
+    port = 443
+    if proxy:
+        parsed = urllib.parse.urlparse(proxy if "://" in proxy else f"http://{proxy}")
+        if parsed.hostname:
+            host = parsed.hostname
+            port = parsed.port or (443 if parsed.scheme == "https" else 80)
+    try:
+        with socket.create_connection((host, port), timeout=timeout):
+            return True
+    except OSError:
+        return False
 
 
 @dataclass(frozen=True)
@@ -97,10 +153,21 @@ class Tokenizer:
         if self._backend is None:
             return None
         if name not in self._cache:
-            try:
-                self._cache[name] = self._backend.get_encoding(name)
-            except Exception:
-                self._cache[name] = None
+            is_real_tiktoken = getattr(self._backend, "__name__", "") == "tiktoken"
+            if is_real_tiktoken and name in _SHARED_TIKTOKEN_CACHE:
+                self._cache[name] = _SHARED_TIKTOKEN_CACHE[name]
+            else:
+                if is_real_tiktoken and not _is_tiktoken_cached(name) and not _can_reach_tiktoken_remote():
+                    self._cache[name] = None
+                    _SHARED_TIKTOKEN_CACHE[name] = None
+                else:
+                    try:
+                        enc = self._backend.get_encoding(name)
+                    except Exception:
+                        enc = None
+                    self._cache[name] = enc
+                    if is_real_tiktoken:
+                        _SHARED_TIKTOKEN_CACHE[name] = enc
         return self._cache[name]
 
     def estimate(self, text: str, family: str | None) -> Estimate:

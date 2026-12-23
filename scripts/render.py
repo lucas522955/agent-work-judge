@@ -957,14 +957,37 @@ def render_html_check(judgement: dict, rules: dict, html_text: str) -> list[str]
     if (self_check.get("derivation_stats") or {}).get("exceeds_explicit") and EXCEEDS_HINT not in html_text:
         problems.append("derivation_stats.exceeds_explicit=true 时必须出提示（D-09、B-2）")
 
-    for pattern in ("http://", "https://", "@import"):
-        if pattern in html_text:
-            problems.append(f"report.html 出现外部引用迹象：{pattern}")
-    for match in re.finditer(r'(?:src|href)\s*=\s*"([^"]*)"', html_text):
-        value = match.group(1).strip()
-        if value.startswith("//") or value.startswith("http"):
-            problems.append(f"report.html 出现外部引用：{value[:40]}")
-    if re.search(r"url\(\s*(?!['\"]?data:)", html_text):
-        problems.append("report.html 的 CSS 出现 url() 引用")
+    # 外部资源检查：严格禁止外部脚本/样式/字体/图片加载，但不误杀内嵌 JSON 或正文纯文本中的 URL
+    style_blocks = re.findall(r"(?is)<style\b[^>]*>(.*?)</style>", html_text)
+    for css in style_blocks:
+        for pattern in ("http://", "https://", "@import"):
+            if pattern in css:
+                problems.append(f"report.html 的 CSS 出现外部引用迹象：{pattern}")
+        if re.search(r"url\(\s*(?!['\"]?data:)", css, re.IGNORECASE):
+            problems.append("report.html 的 CSS 出现 url() 引用")
+
+    # 检查所有 HTML 标签属性（跳过 <script> / <style> 内容），防止外链脚本/样式/图片/超链接资源
+    no_script_style = re.sub(r"(?is)<(script|style)\b[^>]*>.*?</\1>", "", html_text)
+    for tag in re.findall(r"<[^>]+>", no_script_style):
+        if re.match(r"(?i)^<base\b", tag):
+            problems.append("report.html 出现外部引用迹象：<base>")
+        for match in re.finditer(r"""(?i)\b(?:src|href|action|poster|srcset|data)\s*=\s*(?:"([^"]*)"|'([^']*)')""", tag):
+            value = (match.group(1) or match.group(2) or "").strip()
+            low = value.lower()
+            if low.startswith("//") or low.startswith("http://") or low.startswith("https://"):
+                problems.append(f"report.html 出现外部引用：{value[:40]}")
+
+    # 检查 <script> 标签本身不得带外链 src，且手写 JS 逻辑（剥离内嵌数据声明后）不含外链 URL
+    for open_tag, script_body in re.findall(r"(?is)(<script\b[^>]*>)(.*?)</script>", html_text):
+        if re.search(r"(?i)\bsrc\s*=", open_tag):
+            problems.append("report.html 的 <script> 出现外部 src 引用")
+        js_code_lines = [
+            line for line in script_body.splitlines()
+            if not re.match(r"^\s*const\s+(?:JUDGEMENT|RULES|EVIDENCE|META)\s*=", line)
+        ]
+        js_code = "\n".join(js_code_lines)
+        for pattern in ("http://", "https://"):
+            if pattern in js_code:
+                problems.append(f"report.html 的脚本代码出现外部引用迹象：{pattern}")
 
     return problems

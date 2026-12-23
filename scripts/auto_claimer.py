@@ -150,12 +150,35 @@ def repair_claims_from_errors(
     error_messages: list[str],
 ) -> dict:
     """根据符号裁判（validate_claims / RuleReject / H1~H13）的报错自动修复 claims.json。"""
+    if not isinstance(claims_doc, dict):
+        return draft_claims_deterministic(case_dir, prepared)
+
     repaired = copy.deepcopy(claims_doc)
-    claims = list(repaired.get("claims") or [])
-    valid_claim_ids = {c.get("claim_id") for c in claims if isinstance(c, dict) and c.get("claim_id")}
-    unlinked = list(repaired.get("unlinked_claims") or [])
-    unlinked_ids = {u.get("claim_id") for u in unlinked if isinstance(u, dict)}
-    reviewed = list(repaired.get("reviewed_artifact_ids") or [])
+    case = loader_mod.load_case(case_dir)
+    valid_case_ids: set[str] = set()
+    for items in case.items.values():
+        for item in items:
+            if isinstance(item, dict) and item.get("id"):
+                valid_case_ids.add(str(item["id"]))
+    fallback_ev = _default_evidence_ids(case)
+
+    # 0) 规范化并去重 claims（防重复 claim_id 或非 dict 坏条目）
+    raw_claims = repaired.get("claims") if isinstance(repaired.get("claims"), list) else []
+    claims: list[dict] = []
+    seen_cids: set[str] = set()
+    for c in raw_claims:
+        if not isinstance(c, dict):
+            continue
+        cid = str(c.get("claim_id") or "").strip()
+        if not cid or cid in seen_cids:
+            continue
+        seen_cids.add(cid)
+        claims.append(c)
+    valid_claim_ids = set(seen_cids)
+
+    unlinked = [u for u in (repaired.get("unlinked_claims") or []) if isinstance(u, dict)]
+    unlinked_ids = {u.get("claim_id") for u in unlinked if u.get("claim_id")}
+    reviewed = [str(aid) for aid in (repaired.get("reviewed_artifact_ids") or []) if isinstance(aid, str)]
     reviewed_set = set(reviewed)
 
     combined = "\n".join(error_messages)
@@ -178,10 +201,22 @@ def repair_claims_from_errors(
             reviewed.append(aid)
             reviewed_set.add(aid)
 
-    # 3) 清理引用了不存在 claim_id 的 claim_refs
-    for sf in repaired.get("semantic_findings") or []:
-        if isinstance(sf, dict) and isinstance(sf.get("claim_refs"), list):
+    # 3) 清理 semantic_findings 中不存在的 claim_refs 与非法 evidence_ids
+    raw_sfs = repaired.get("semantic_findings") if isinstance(repaired.get("semantic_findings"), list) else []
+    cleaned_sfs: list[dict] = []
+    for sf in raw_sfs:
+        if not isinstance(sf, dict):
+            continue
+        if isinstance(sf.get("claim_refs"), list):
             sf["claim_refs"] = [cid for cid in sf["claim_refs"] if cid in valid_claim_ids]
+        ev_ids = sf.get("evidence_ids")
+        if isinstance(ev_ids, list):
+            good_evs = [eid for eid in ev_ids if str(eid) in valid_case_ids]
+            sf["evidence_ids"] = good_evs if good_evs else list(fallback_ev)
+        else:
+            sf["evidence_ids"] = list(fallback_ev)
+        cleaned_sfs.append(sf)
+    repaired["semantic_findings"] = cleaned_sfs
 
     # 4) 若存在 validate_claims 拒跑（某条 claim 无法在 artifact 中找到），剔除坏条目
     bad_claim_ids: set[str] = set()
@@ -204,7 +239,9 @@ def repair_claims_from_errors(
 
     repaired["claims"] = claims
     repaired["reviewed_artifact_ids"] = reviewed
-    repaired["unlinked_claims"] = unlinked
+    repaired["unlinked_claims"] = [u for u in unlinked if u.get("claim_id") in valid_claim_ids]
+    if not isinstance(repaired.get("process_review"), dict):
+        repaired["process_review"] = {"narrative": "Auto-Claimer 符号自修正补全过程审查摘要。"}
     return repaired
 
 
@@ -296,8 +333,17 @@ class VerifierGuidedAutoClaimer:
 
         for round_idx in range(1, self.max_rounds + 1):
             if self.proposer is not None:
-                proposed = self.proposer(prepared, feedback)
-                if feedback and isinstance(proposed, dict):
+                try:
+                    proposed = self.proposer(prepared, feedback)
+                except Exception as exc:
+                    history.append({"round": round_idx, "stage": "propose", "ok": False, "errors": [str(exc)]})
+                    feedback = [f"proposer 异常：{exc}"]
+                    continue
+                if not isinstance(proposed, dict):
+                    history.append({"round": round_idx, "stage": "propose", "ok": False, "errors": ["proposer 未返回合法 JSON 对象"]})
+                    feedback = ["proposer 未返回合法 JSON 对象"]
+                    continue
+                if feedback:
                     proposed = repair_claims_from_errors(proposed, case_dir, prepared, feedback)
                 current_doc = proposed
             elif current_doc is None:

@@ -23,7 +23,7 @@ from pathlib import Path
 from typing import Callable
 
 from .actions import ACTION_NAMES, ActionEngine
-from .security_scan import _SECRET_PATTERNS, _redact
+from .security_scan import redact_secrets_in_text
 
 
 @dataclass(frozen=True)
@@ -70,21 +70,6 @@ class TokenBucket:
             deficit = cost - self._tokens
             wait_ms = int((deficit / self.refill_per_sec) * 1000) if self.refill_per_sec > 0 else 60000
             return False, max(1, wait_ms)
-
-
-def redact_secrets_in_text(text: str) -> tuple[str, int]:
-    """实时脱敏文本中的高置信度敏感凭据，返回 (脱敏文本, 替换次数)。"""
-    if not text:
-        return text, 0
-    count = 0
-    out = text
-    for kind, pattern in _SECRET_PATTERNS:
-        def _repl(match, k=kind) -> str:
-            nonlocal count
-            count += 1
-            return f"[REDACTED:{k}:{_redact(match.group(0))}]"
-        out = pattern.sub(_repl, out)
-    return out, count
 
 
 class RuntimeGuard:

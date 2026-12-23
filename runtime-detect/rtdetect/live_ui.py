@@ -23,9 +23,14 @@ from pathlib import Path
 
 from .bridge import export_session_to_awj_case
 from .live import AgentMonitor, GuardBlockedError
-from .store import RecordStore, _safe_id
+from .store import RecordStore, _atomic_write_bytes, _lock_for, _safe_id
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+MAX_REQUEST_BODY_BYTES = 10 * 1024 * 1024  # 10 MiB 请求体上限，防内存耗尽
+
+
+class _PayloadTooLargeError(ValueError):
+    pass
 
 HTML_PAGE = """<!doctype html>
 <html lang="zh-CN">
@@ -152,6 +157,9 @@ async function loadDetail(sid){
   document.getElementById('btnAutoJudge').disabled = false;
   const m = st.metrics || {};
   const g = st.guard_state || {};
+  const sm = st.statistical_monitor || {};
+  const sprt = sm.sprt || {};
+  const cusum = sm.cusum || {};
   const ap = st.algorithm_profile || {};
   const actualAlgos = ap.actual_algorithms || [];
   const unverified = ap.unverified_claimed_algorithms || [];
@@ -170,13 +178,17 @@ async function loadDetail(sid){
   const awjHtml = awj && awj.ok
     ? `<span class="badge b-ok">AWJ ${esc((awj.overall||{}).verdict)} / ${esc((awj.overall||{}).severity)}</span>
        <a class="report-link" target="_blank" href="/api/session/${encodeURIComponent(sid)}/report.html">打开完整 report.html ↗</a>`
-    : `<span class="muted">尚未运行离线深度取证（点击右上角一键执行）</span>`;
+    : (awj && awj.ok === false
+       ? `<span class="badge b-CRITICAL">AWJ 审计失败：${esc((awj.errors||[awj.error||'unknown'])[0])}</span>`
+       : `<span class="muted">尚未运行离线深度取证（点击右上角一键执行）</span>`);
+
+  const statBadgeClass = sm.status === 'triggered' ? 'b-CRITICAL' : (sm.status === 'watching' ? 'b-WARN' : 'b-ok');
 
   document.getElementById('detailPane').innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;flex-wrap:wrap;gap:10px">
       <div>
         <h1 style="font-size:19px">${esc(st.session_id)} <span class="badge b-${esc(st.status)}">${esc(st.status)}</span></h1>
-        <div class="muted mono" style="margin-top:2px">agent=${esc(st.agent_id)} · updated=${esc(st.updated_at)} · enforce=${g.enforce?'ON':'OFF'}</div>
+        <div class="muted mono" style="margin-top:2px">agent=${esc(st.agent_id)} · updated=${esc(st.updated_at)} · enforce=${g.enforce?'ON':'OFF'}${g.storage_redaction_enabled!==false?` · STORAGE-REDACT(${g.secrets_redacted_total||0})`:''}${g.redaction_active?' · GUARD-REDACT':''}</div>
       </div>
       <div style="display:flex;align-items:center;gap:10px">${awjHtml}</div>
     </div>
@@ -187,6 +199,15 @@ async function loadDetail(sid){
       <div class="kpi"><div class="label">告警 / CRITICAL</div><div class="val" style="color:${(m.critical_count||0)>0?'var(--crit)':'var(--text)'}">${m.alert_count||0} / ${m.critical_count||0}</div></div>
       <div class="kpi"><div class="label">识别算法 / 范式</div><div class="val">${actualAlgos.length} / ${paradigms.length}</div></div>
       <div class="kpi"><div class="label">护栏隔离状态</div><div class="val" style="font-size:16px;color:${g.quarantined?'var(--crit)':'var(--ok)'}">${g.quarantined?'QUARANTINED':'ACTIVE'}</div></div>
+    </div>
+
+    <div class="card" style="margin-bottom:16px">
+      <h2>序贯统计漂移监测（SPRT / CUSUM） <span class="badge ${statBadgeClass}">${esc(sm.status || 'normal')}</span></h2>
+      <div class="mono" style="display:flex;gap:18px;flex-wrap:wrap;margin-bottom:4px">
+        <span>SPRT: <strong>${esc(sprt.decision || 'continue')}</strong> (LLR=${sprt.llr ?? 0} / 上界=${sprt.upper_bound ?? '-'}, 异常=${sprt.n_anomalies ?? 0}/${sprt.n_obs ?? 0})</span>
+        <span>CUSUM(${esc(sm.drift_metric || 'token_deviation')}): <strong>${cusum.triggered ? 'TRIGGERED' : 'OK'}</strong> (max=${cusum.max_score ?? 0} / h=${cusum.threshold_h ?? 0.5}, n=${cusum.n_obs ?? 0})</span>
+      </div>
+      <div class="muted" style="font-size:12px">${esc(sm.summary || '基线稳定')}</div>
     </div>
 
     <div class="grid2">
@@ -245,8 +266,15 @@ async function triggerAutoJudge(){
   }
 }
 
+let inFlight = false;
+async function pollTick(){
+  if(!polling || document.hidden || inFlight) return;
+  inFlight = true;
+  try { await fetchSessions(); } finally { inFlight = false; }
+}
 fetchSessions();
-timer = setInterval(()=>{ if(polling) fetchSessions(); }, 1500);
+timer = setInterval(pollTick, 1500);
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && polling) pollTick(); });
 </script>
 </body>
 </html>
@@ -347,9 +375,10 @@ def _run_awj_for_session(runs_root: Path, session_id: str) -> dict:
     }
     state_file = sdir / "live_state.json"
     if state_file.is_file():
-        st = json.loads(state_file.read_bytes().decode("utf-8"))
-        st["awj"] = awj_summary
-        state_file.write_bytes((json.dumps(st, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
+        with _lock_for(state_file):
+            st = json.loads(state_file.read_bytes().decode("utf-8"))
+            st["awj"] = awj_summary
+            _atomic_write_bytes(state_file, (json.dumps(st, ensure_ascii=False, indent=2) + "\n").encode("utf-8"))
     return awj_summary
 
 
@@ -365,6 +394,8 @@ def create_live_server(runs_root: str | Path, host: str = "127.0.0.1", port: int
             if mon is None:
                 mon = AgentMonitor(sid, agent_id=agent_id, root=root_path, enforce=enforce)
                 monitors[sid] = mon
+            elif enforce and not mon.enforce:
+                mon.set_enforce(True)
             return mon
 
     class Handler(BaseHTTPRequestHandler):
@@ -391,12 +422,25 @@ def create_live_server(runs_root: str | Path, host: str = "127.0.0.1", port: int
             self.wfile.write(raw)
 
         def _read_json_body(self) -> dict:
-            length = int(self.headers.get("Content-Length") or 0)
-            if length <= 0:
+            raw_len = self.headers.get("Content-Length") or "0"
+            try:
+                length = int(raw_len)
+            except ValueError as exc:
+                raise ValueError(f"非法 Content-Length: {raw_len!r}") from exc
+            if length < 0:
+                raise ValueError("Content-Length 不得为负数")
+            if length > MAX_REQUEST_BODY_BYTES:
+                raise _PayloadTooLargeError(f"请求体超过上限 {MAX_REQUEST_BODY_BYTES} 字节")
+            if length == 0:
                 return {}
             raw = self.rfile.read(length)
-            data = json.loads(raw.decode("utf-8"))
-            return data if isinstance(data, dict) else {}
+            try:
+                data = json.loads(raw.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError) as exc:
+                raise ValueError(f"非法 JSON 请求体：{exc}") from exc
+            if not isinstance(data, dict):
+                raise ValueError("JSON 请求体顶层必须为对象")
+            return data
 
         def do_GET(self) -> None:
             parsed = urllib.parse.urlparse(self.path)
@@ -453,6 +497,39 @@ def create_live_server(runs_root: str | Path, host: str = "127.0.0.1", port: int
         def do_POST(self) -> None:
             parsed = urllib.parse.urlparse(self.path)
             path = parsed.path
+            if path == "/api/check":
+                try:
+                    body = self._read_json_body()
+                    sid = str(body.get("session_id") or "")
+                    check_type = str(body.get("check_type") or "tool")
+                    mon = _get_monitor(
+                        sid,
+                        agent_id=str(body.get("agent_id") or "dsh-agent"),
+                        enforce=bool(body.get("enforce", True)),
+                    )
+                    if check_type == "request":
+                        verdict = mon.guard.check_request(mon.session_id)
+                    elif check_type == "tool":
+                        verdict = mon.preflight_tool(str(body.get("tool") or "tool"), body.get("args"))
+                    else:
+                        self._send_json({"ok": False, "error": f"unknown check_type: {check_type!r}"}, 400)
+                        return
+                    if not verdict.allowed:
+                        self._send_json({
+                            "ok": False,
+                            "allowed": False,
+                            "reason": verdict.reason,
+                            "retry_after_ms": verdict.retry_after_ms,
+                            "state": mon.state,
+                        }, 403)
+                        return
+                    self._send_json({"ok": True, "allowed": True, "reason": None})
+                except _PayloadTooLargeError as exc:
+                    self._send_json({"ok": False, "error": str(exc)}, 413)
+                except ValueError as exc:
+                    self._send_json({"ok": False, "error": str(exc)}, 400)
+                return
+
             if path == "/api/ingest":
                 try:
                     body = self._read_json_body()
@@ -463,7 +540,9 @@ def create_live_server(runs_root: str | Path, host: str = "127.0.0.1", port: int
                         agent_id=str(body.get("agent_id") or "dsh-agent"),
                         enforce=bool(body.get("enforce", False)),
                     )
-                    if etype == "tool_call":
+                    if etype == "pre_tool_call":
+                        mon.pre_tool_call(str(body.get("tool") or "tool"), body.get("args"))
+                    elif etype == "tool_call":
                         mon.tool_call(
                             str(body.get("tool") or "tool"),
                             body.get("args"),
@@ -488,7 +567,8 @@ def create_live_server(runs_root: str | Path, host: str = "127.0.0.1", port: int
                     elif etype == "progress":
                         mon.progress(str(body.get("kind") or "step"), body.get("detail"))
                     elif etype == "session_end":
-                        mon._status = "completed" if mon._status == "running" else mon._status
+                        with mon._lock:
+                            mon._status = "completed" if mon._status == "running" else mon._status
                         if body.get("auto_awj"):
                             mon.run_awj()
                         else:
@@ -504,6 +584,8 @@ def create_live_server(runs_root: str | Path, host: str = "127.0.0.1", port: int
                         "reason": exc.verdict.reason,
                         "retry_after_ms": exc.verdict.retry_after_ms,
                     }, 403)
+                except _PayloadTooLargeError as exc:
+                    self._send_json({"ok": False, "error": str(exc)}, 413)
                 except ValueError as exc:
                     self._send_json({"ok": False, "error": str(exc)}, 400)
                 return
@@ -511,7 +593,13 @@ def create_live_server(runs_root: str | Path, host: str = "127.0.0.1", port: int
             if path.startswith("/api/session/") and path.endswith("/auto-judge"):
                 sid = urllib.parse.unquote(path[len("/api/session/"):-len("/auto-judge")])
                 try:
-                    result = _run_awj_for_session(root_path, sid)
+                    safe_sid = _safe_id(sid, "session_id")
+                    with monitors_lock:
+                        active_mon = monitors.get(safe_sid)
+                    if active_mon is not None:
+                        result = active_mon.run_awj()
+                    else:
+                        result = _run_awj_for_session(root_path, safe_sid)
                 except ValueError as exc:
                     self._send_json({"error": str(exc)}, 400)
                     return

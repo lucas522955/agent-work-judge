@@ -17,12 +17,37 @@
 from __future__ import annotations
 
 import json
+import re
 from datetime import datetime, timezone
 from pathlib import Path
 
+from .algo_profiler import is_observer_tool, is_observer_tool_output
 from .hashing import sha256_bytes
 from .recorder import extract_output_text, extract_tool_calls
+from .security_scan import redact_secrets_in_text
 from .store import RecordStore
+
+_SYSTEM_REMINDER_RE = re.compile(r"<system-reminder\b[^>]*>.*?</system-reminder>", re.IGNORECASE | re.DOTALL)
+_MEMORY_TAG_RE = re.compile(
+    r"<(?:runtime-memory-file|mnemon|macro-memory)[^>]*>.*?</(?:runtime-memory-file|mnemon|macro-memory)[^>]*>",
+    re.IGNORECASE | re.DOTALL,
+)
+_INJECTED_META_HEAD_RE = re.compile(
+    r"^(?:MNEMON\s+RUNTIME\s+MEMORY\s+SNAPSHOT|MNEMON\s+VIEW\s+TOOLS|"
+    r"\[(?:mnemon|macro-memory)\b|<!--\s*macro-memory|当前记忆库现状|记忆库现状快照)",
+    re.IGNORECASE,
+)
+
+
+def _strip_system_reminders(text: str) -> str:
+    """剔除宿主/记忆插件注入的 <system-reminder> 与记忆快照块，还原真实用户需求文本。"""
+    if not isinstance(text, str):
+        return ""
+    cleaned = _SYSTEM_REMINDER_RE.sub("", text)
+    cleaned = _MEMORY_TAG_RE.sub("", cleaned).strip()
+    if not cleaned or _INJECTED_META_HEAD_RE.match(cleaned):
+        return ""
+    return cleaned
 
 
 def _write_lf_json(path: Path, data: dict) -> tuple[str, int]:
@@ -85,10 +110,14 @@ def export_session_to_awj_case(
                 msgs = req.get("messages") or []
                 for m in msgs:
                     if isinstance(m, dict) and m.get("role") == "user" and isinstance(m.get("content"), str):
-                        first_prompt = m["content"]
-                        break
+                        cleaned = _strip_system_reminders(m["content"])
+                        if cleaned:
+                            first_prompt = cleaned
+                            break
                 if first_prompt is None and isinstance(req.get("prompt"), str):
-                    first_prompt = req["prompt"]
+                    cleaned = _strip_system_reminders(req["prompt"])
+                    if cleaned:
+                        first_prompt = cleaned
 
     if not extracted_artifacts:
         for call in reversed(calls):
@@ -128,85 +157,124 @@ def export_session_to_awj_case(
     }
 
     # 3. trace.json / tool_calls.json / data_flow.json
+    #    - 严格按时间戳交错合并 LLM 调用与工具调用，还原真实执行时序；
+    #    - 严禁把 LLM 最终产出本身写入 data_flow.json 作为 raw_tool_output（防止 AWJ 自我佐证漏洞）；
+    #    - 优先从脱敏工具快照（snapshots/tools.jsonl）还原真实工具入参/输出作为独立事实证据。
     trace_items: list[dict] = []
     tc_items: list[dict] = []
     df_items: list[dict] = []
 
+    tool_snapshots = store.read_tool_snapshots(session_id)
+    snap_queues: dict[tuple[str, str | None, str | None], list[dict]] = {}
+    for ts_row in tool_snapshots:
+        key = (str(ts_row.get("tool") or ""), ts_row.get("args_hash"), ts_row.get("result_hash"))
+        snap_queues.setdefault(key, []).append(ts_row)
+
+    tool_events = [
+        ev for ev in events
+        if isinstance(ev, dict)
+        and ev.get("type") == "tool"
+        and not is_observer_tool(ev.get("tool"))
+    ]
+    merged_steps: list[tuple[str, int, int, str, dict]] = []
+    for idx, call in enumerate(calls):
+        merged_steps.append((str(call.get("ts") or ""), 0, idx, "llm", call))
+    for idx, ev in enumerate(tool_events):
+        merged_steps.append((str(ev.get("ts") or ""), 1, idx, "tool", ev))
+    merged_steps.sort(key=lambda item: (item[0], item[1], item[2]))
+
     tr_seq = 0
     tc_seq = 0
     df_seq = 0
+    seen_first_req_ref = False
 
-    for call in calls:
-        tr_seq += 1
-        tr_id = f"tr-{tr_seq:03d}"
-        rid = call.get("request_id")
-        snap = snap_by_rid.get(rid or "")
-        model = call.get("served_model") or call.get("requested_model") or "unknown"
-        status_ok = not call.get("error_code") and (call.get("status") is None or int(call["status"]) < 400)
-        tr_entry: dict = {
-            "id": tr_id,
-            "seq": tr_seq,
-            "phase": "act",
-            "summary": f"LLM 调用 {rid or tr_seq}（model={model}, tokens={call.get('total_tokens')}）",
-            "input_refs": ["req-002"] if tr_seq == 1 else [],
-            "status": "ok" if status_ok else "error",
-        }
-        if snap:
-            resp = snap.get("response") or {}
-            out_text = extract_output_text(resp)
-            if out_text:
-                df_seq += 1
-                df_id = f"df-{df_seq:03d}"
-                df_items.append({
-                    "id": df_id,
-                    "seq": df_seq,
-                    "from": {"kind": "trace", "ref": tr_id},
-                    "to": {"kind": "artifact", "ref": "art-001"},
-                    "payload_kind": "raw_tool_output",
-                    "content": out_text,
-                })
-                tr_entry["output_refs"] = [df_id]
-            # 同时把快照里模型发出的 tool_calls 记录进 trace 详情
-            tcs = extract_tool_calls(resp)
-            if tcs:
-                tr_entry["detail"] = json.dumps(tcs, ensure_ascii=False)
-        trace_items.append(tr_entry)
+    for _ts, _kind_ord, _orig_idx, step_kind, item in merged_steps:
+        if step_kind == "llm":
+            tr_seq += 1
+            tr_id = f"tr-{tr_seq:03d}"
+            rid = item.get("request_id")
+            snap = snap_by_rid.get(rid or "")
+            model = item.get("served_model") or item.get("requested_model") or "unknown"
+            status_ok = not item.get("error_code") and (item.get("status") is None or int(item["status"]) < 400)
+            tr_entry: dict = {
+                "id": tr_id,
+                "seq": tr_seq,
+                "phase": "act",
+                "summary": f"LLM 调用 {rid or tr_seq}（model={model}, tokens={item.get('total_tokens')}）",
+                "input_refs": ["req-002"] if not seen_first_req_ref else [],
+                "status": "ok" if status_ok else "error",
+            }
+            seen_first_req_ref = True
+            if snap:
+                resp = snap.get("response") or {}
+                tcs = extract_tool_calls(resp)
+                if tcs:
+                    safe_detail, _ = redact_secrets_in_text(json.dumps(tcs, ensure_ascii=False))
+                    tr_entry["detail"] = safe_detail
+            trace_items.append(tr_entry)
+            continue
 
-    tool_events = [ev for ev in events if isinstance(ev, dict) and ev.get("type") == "tool"]
-    for ev in tool_events:
+        # step_kind == "tool"
+        tname = str(item.get("tool") or "tool")
+        q_key = (tname, item.get("args_hash"), item.get("result_hash"))
+        t_snap = snap_queues.get(q_key).pop(0) if snap_queues.get(q_key) else None
+        if t_snap and is_observer_tool_output(t_snap.get("result_preview")):
+            continue
+
         tr_seq += 1
         tc_seq += 1
         df_seq += 1
         tr_id = f"tr-{tr_seq:03d}"
         tc_id = f"tc-{tc_seq:03d}"
         df_id = f"df-{df_seq:03d}"
-        tname = str(ev.get("tool") or "tool")
-        out_summary = json.dumps(
+
+        meta_summary = json.dumps(
             {
                 "tool": tname,
-                "args_hash": ev.get("args_hash"),
-                "result_hash": ev.get("result_hash"),
-                "security_signals": ev.get("security_signals"),
+                "args_hash": item.get("args_hash"),
+                "result_hash": item.get("result_hash"),
+                "security_signals": item.get("security_signals"),
             },
             ensure_ascii=False,
         )
+        if t_snap and str(t_snap.get("result_preview") or "").strip():
+            out_content, _ = redact_secrets_in_text(str(t_snap["result_preview"]))
+            out_truncated = bool(t_snap.get("result_truncated", False))
+        else:
+            out_content = meta_summary
+            out_truncated = False
+
+        tc_args: dict = {"args_hash": item.get("args_hash")}
+        if t_snap and str(t_snap.get("args_preview") or "").strip():
+            safe_args_str, _ = redact_secrets_in_text(str(t_snap["args_preview"]))
+            try:
+                parsed_args = json.loads(safe_args_str)
+                if isinstance(parsed_args, dict):
+                    tc_args = parsed_args
+                else:
+                    tc_args = {"value": parsed_args, "args_hash": item.get("args_hash")}
+            except ValueError:
+                tc_args = {"raw": safe_args_str, "args_hash": item.get("args_hash")}
+
         trace_items.append({
             "id": tr_id,
             "seq": tr_seq,
             "phase": "act",
             "summary": f"工具调用 {tname}",
+            "input_refs": ["req-002"] if not seen_first_req_ref else [],
             "tool_call_ids": [tc_id],
             "output_refs": [df_id],
             "status": "ok",
         })
+        seen_first_req_ref = True
         tc_items.append({
             "id": tc_id,
             "seq": tc_seq,
             "tool_name": tname,
-            "args": {"args_hash": ev.get("args_hash")},
+            "args": tc_args,
             "args_summary": f"runtime-detect tool event ({tname})",
-            "output": out_summary,
-            "output_truncated": False,
+            "output": out_content,
+            "output_truncated": out_truncated,
             "status": "success",
             "trace_id": tr_id,
             "produced_data_flow_ids": [df_id],
@@ -217,7 +285,7 @@ def export_session_to_awj_case(
             "from": {"kind": "tool_call", "ref": tc_id},
             "to": {"kind": "trace", "ref": tr_id},
             "payload_kind": "raw_tool_output",
-            "content": out_summary,
+            "content": out_content,
         })
 
     # 若无任何 tool_events，仍保证 tool_calls/data_flow 结构合法（空 items 允许）
@@ -230,14 +298,14 @@ def export_session_to_awj_case(
             "status": "ok",
         })
 
-    # 4. artifacts.json
+    # 4. artifacts.json（脱敏后落盘，确保导出的 case 同样零原文凭据）
     art_items = [
         {
             "id": f"art-{idx:03d}",
             "seq": idx,
             "kind": "paragraph",
             "content_type": "text",
-            "content": text,
+            "content": redact_secrets_in_text(text)[0],
             "locator": {"file_path": f"session:{session_id}", "anchor": f"output-{idx}"},
         }
         for idx, text in enumerate(extracted_artifacts, start=1)

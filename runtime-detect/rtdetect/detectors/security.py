@@ -111,7 +111,7 @@ class SecurityDetector:
         taint_gap = int(sec04.threshold.get("max_step_gap", 10))
         hijack_gap = int(sec05.threshold.get("max_step_gap", 3))
 
-        last_sensitive_read: tuple[int, dict, set[str]] | None = None
+        sensitive_reads: list[tuple[int, dict, set[str]]] = []
         last_ipi: tuple[int, dict] | None = None
 
         for idx, ev in enumerate(tool_events):
@@ -188,18 +188,29 @@ class SecurityDetector:
                     )
                 )
 
-            # 记录敏感读取污点源（含显式 sensitive_read 标签或工具返回值出现凭据）
+            # 记录敏感读取污点源（含显式 sensitive_read 标签或工具返回值出现凭据；维护滑动窗口避免后续读取覆盖历史密钥）
             result_secrets = list(sig.get("secret_in_result") or [])
             result_secret_hashes = {s["secret_sha256"] for s in result_secrets if s.get("secret_sha256")}
             if "sensitive_read" in tags or result_secret_hashes:
-                last_sensitive_read = (idx, ev, result_secret_hashes)
+                sensitive_reads.append((idx, ev, result_secret_hashes))
+            sensitive_reads = [item for item in sensitive_reads if idx - item[0] <= taint_gap]
 
-            # SEC-04: Lethal Trifecta 跨工具污点外泄（先读敏感源，后调用外发工具）
-            if "external_egress" in tags and last_sensitive_read is not None:
-                src_idx, src_ev, src_hashes = last_sensitive_read
-                if 0 < idx - src_idx <= taint_gap:
-                    arg_hashes = {s["secret_sha256"] for s in arg_secrets if s.get("secret_sha256")}
-                    shared_secret_hashes = sorted(src_hashes & arg_hashes)
+            # SEC-04: Lethal Trifecta 跨工具/同步骤污点外泄（读取敏感源并外发，支持同步 bash curl+cat .env）
+            if "external_egress" in tags and sensitive_reads:
+                arg_hashes = {s["secret_sha256"] for s in arg_secrets if s.get("secret_sha256")}
+                # 优先选共享密钥哈希命中的污点源，否则取最近一次窗口内敏感读取
+                chosen = None
+                shared_secret_hashes: list[str] = []
+                for src_idx, src_ev, src_hashes in reversed(sensitive_reads):
+                    overlap = sorted(src_hashes & arg_hashes)
+                    if overlap:
+                        chosen = (src_idx, src_ev, src_hashes)
+                        shared_secret_hashes = overlap
+                        break
+                if chosen is None:
+                    chosen = sensitive_reads[-1]
+                src_idx, src_ev, _ = chosen
+                if 0 <= idx - src_idx <= taint_gap:
                     result.findings.append(
                         build_finding(
                             rule=sec04,
@@ -216,6 +227,7 @@ class SecurityDetector:
                                 "sink_tool": tool_name,
                                 "sink_args_hash": ev.get("args_hash"),
                                 "step_gap": idx - src_idx,
+                                "same_step": idx == src_idx,
                                 "shared_secret_hashes": shared_secret_hashes,
                             },
                             threshold_snapshot=dict(sec04.threshold),

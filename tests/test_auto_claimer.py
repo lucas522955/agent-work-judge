@@ -22,6 +22,8 @@ sys.path.insert(0, str(REPO / "scripts"))
 sys.path.insert(0, str(REPO / "runtime-detect"))
 
 import auto_claimer  # noqa: E402
+import render as render_mod  # noqa: E402
+import rules as rules_mod  # noqa: E402
 from rtdetect import AgentTracer, RecordStore, Recorder, export_session_to_awj_case, load_config  # noqa: E402
 
 RESULTS: list[tuple[str, bool, str]] = []
@@ -39,15 +41,17 @@ def main() -> int:
         tmp = Path(tmpdir)
         claimer = auto_claimer.VerifierGuidedAutoClaimer(max_rounds=3)
 
-        # 1. 四类标准验收 case 全自动跑通 judge + verify
-        expected_verdicts = {
-            "clean-01": "COMPLETED",
-            "tampered-number": "FAILED",
-            "tampered-citation": "FAILED",
-            "truncated-trace": "UNVERIFIABLE",
-        }
-        for case_name, exp_verdict in expected_verdicts.items():
-            res = claimer.run(REPO / "cases" / case_name, tmp / case_name)
+        # 1. 六类标准/示例验收 case 全自动跑通 judge + verify
+        expected_cases = [
+            ("clean-01", REPO / "cases" / "clean-01", "COMPLETED"),
+            ("tampered-number", REPO / "cases" / "tampered-number", "FAILED"),
+            ("tampered-citation", REPO / "cases" / "tampered-citation", "FAILED"),
+            ("tampered-exaggeration", REPO / "cases" / "tampered-exaggeration", "COMPLETED"),
+            ("truncated-trace", REPO / "cases" / "truncated-trace", "UNVERIFIABLE"),
+            ("library-01", REPO / "tests" / "demo" / "library-01", "FAILED"),
+        ]
+        for case_name, case_path, exp_verdict in expected_cases:
+            res = claimer.run(case_path, tmp / case_name)
             j = json.loads(res.judgement_path.read_text(encoding="utf-8")) if res.judgement_path else {}
             got = (j.get("overall") or {}).get("verdict")
             check(
@@ -129,6 +133,36 @@ def main() -> int:
             "AC4 全链路闭环（runtime-detect → bridge → awj.py auto-judge）零报错通过",
             proc2.returncode == 0 and (bridged_run / "judgement.json").is_file() and (bridged_run / "report.html").is_file(),
             proc2.stdout.strip().splitlines()[0] if proc2.stdout.strip() else proc2.stderr.strip(),
+        )
+
+        # 5. report.html URL 误报修复验证：证据/产物含普通文本 URL 可正常产出 report.html，外链脚本仍严格拦截
+        tracer_url = AgentTracer(rt_rec, "sess-url-case", agent_id="web-agent")
+        tracer_url.tool_call("web_fetch", {"url": "https://docs.example.com/q4"}, "source=https://docs.example.com/q4, revenue=50000 元")
+        tracer_url.llm_call(
+            lambda b: {
+                "status": 200,
+                "headers": {"content-type": "application/json"},
+                "body": {
+                    "model": "gpt-4o",
+                    "choices": [{"message": {"content": "据 https://docs.example.com/q4 披露，营收 50000 元。"}}],
+                    "usage": {"prompt_tokens": 15, "completion_tokens": 12, "total_tokens": 27},
+                },
+            },
+            body={"model": "gpt-4o", "messages": [{"role": "user", "content": "读取 https://docs.example.com/q4 汇报营收"}]},
+        )
+        url_case = export_session_to_awj_case(rt_store, "sess-url-case", tmp / "url_case")
+        url_res = claimer.run(url_case, tmp / "url_run")
+        url_j = json.loads(url_res.judgement_path.read_text(encoding="utf-8")) if url_res.judgement_path else {}
+        url_html_path = tmp / "url_run" / "report.html"
+        rules = rules_mod.load_rules(REPO / "scripts" / "rules.yaml")
+        tampered_html = url_html_path.read_text(encoding="utf-8").replace(
+            "</head>", '<script src="https://evil.test/x.js"></script></head>'
+        ) if url_html_path.is_file() else ""
+        tampered_problems = render_mod.render_html_check(url_j, rules, tampered_html) if tampered_html else []
+        check(
+            "AC5 含普通 URL 证据的 case 正常产出 report.html，且外链 <script src> 仍被严格拦截",
+            url_res.ok and url_html_path.is_file() and any("外部" in p for p in tampered_problems),
+            f"ok={url_res.ok} tampered_problems={tampered_problems[:1]}",
         )
 
     passed = sum(1 for _, ok, _ in RESULTS if ok)

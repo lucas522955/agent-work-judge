@@ -579,6 +579,15 @@ class Recorder:
         acc = self.session(session_id, agent_id)
         payload["repeat_streak"] = acc.add_tool(payload["tool"], payload["args_hash"], payload["result_hash"], ts)
         self.store.append_event(session_id, payload)
+        self.store.write_tool_snapshot(
+            session_id,
+            ts=payload["ts"],
+            tool=payload["tool"],
+            args=args,
+            result=result,
+            args_hash=payload["args_hash"],
+            result_hash=payload["result_hash"],
+        )
         return payload
 
     def record_progress(self, session_id: str, kind: str | None = None, detail=None, agent_id: str | None = None) -> dict:
