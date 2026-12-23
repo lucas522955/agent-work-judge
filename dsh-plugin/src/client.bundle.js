@@ -168,18 +168,29 @@ window.__ModuleLoader__.load({
 .awj-dot.warn { background: #f59e0b; box-shadow: 0 0 6px rgba(245, 158, 11, 0.7); }
 .awj-dot.alert { background: #ef4444; box-shadow: 0 0 6px rgba(239, 68, 68, 0.75); }
 .awj-backdrop {
-  position: fixed; inset: 0; z-index: 9990;
+  position: fixed;
+  top: max(44px, env(titlebar-area-height, 44px));
+  left: 0; right: 0; bottom: 0;
+  z-index: 9990;
   pointer-events: auto;
-  background: rgba(0, 0, 0, 0.28);
+  background: rgba(0, 0, 0, 0.24);
   display: none;
 }
 .awj-backdrop.open { display: block; }
 .awj-drawer {
-  position: fixed; top: 0; right: 0; width: 460px; max-width: 94vw; height: 100vh; z-index: 10000;
+  position: fixed;
+  top: max(52px, calc(env(titlebar-area-height, 44px) + 8px));
+  right: 12px;
+  bottom: 12px;
+  width: 460px;
+  max-width: calc(100vw - 24px);
+  z-index: 10000;
   pointer-events: auto;
   background: var(--awj-bg); color: var(--awj-text);
-  border-left: 1px solid var(--awj-border);
-  box-shadow: -12px 0 36px rgba(0, 0, 0, 0.32);
+  border: 1px solid var(--awj-border);
+  border-radius: 12px;
+  overflow: hidden;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.28);
   display: none; flex-direction: column;
 }
 .awj-drawer.open { display: flex; }
@@ -191,6 +202,12 @@ window.__ModuleLoader__.load({
   display: flex; align-items: flex-start; justify-content: space-between; gap: 10px;
   padding: 14px 16px; border-bottom: 1px solid var(--awj-border);
   background: var(--awj-surface);
+}
+.awj-drawer .awj-head {
+  flex-direction: column; align-items: stretch; gap: 8px;
+}
+.awj-head-top {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
 }
 .awj-page .awj-head {
   background: transparent; padding: 20px 24px 14px;
@@ -289,8 +306,8 @@ window.__ModuleLoader__.load({
     }
 
     function shortSessionId(sid) {
-      const raw = String(sid || "");
-      return raw.length > 26 ? raw.slice(0, 22) + "…" : raw;
+      const raw = String(sid || "").replace(/^session-/i, "");
+      return raw.length > 14 ? raw.slice(0, 12) + "…" : raw;
     }
 
     function isSubagentSession(s) {
@@ -333,6 +350,14 @@ window.__ModuleLoader__.load({
       };
     }
 
+    function fmtLocalShort(iso) {
+      if (!iso) return "";
+      const d = new Date(iso);
+      if (Number.isNaN(d.getTime())) return "";
+      const p = (n) => String(n).padStart(2, "0");
+      return `${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+    }
+
     function renderSessionCards(st, selectedId, baseUrl, judgeError) {
       const m = st.metrics || {};
       const g = st.guard_state || {};
@@ -344,6 +369,12 @@ window.__ModuleLoader__.load({
       const insights = ap.insights || [];
       const events = st.events || [];
       const awj = st.awj || null;
+
+      const displayTitle = st.display_title || shortSessionId(selectedId);
+      const taskSummary = st.task_summary || "";
+      const kindLabel = st.session_kind_label || (isSubagentSession(st) ? "后台子任务" : "主对话");
+      const shortId = st.short_id || `#${shortSessionId(selectedId)}`;
+      const updatedShort = fmtLocalShort(st.updated_at);
 
       const reportUrl = `${baseUrl}/api/session/${encodeURIComponent(selectedId)}/report.html`;
       const modeChip = g.quarantined
@@ -364,6 +395,15 @@ window.__ModuleLoader__.load({
       const statusText = STATUS_LABELS[st.status] || st.status || "未知";
 
       return `
+        <div class="awj-card" style="padding:10px 12px">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap">
+            <strong style="font-size:13.5px;color:var(--awj-text)">${esc(displayTitle)}</strong>
+            <span class="awj-chip">${esc(kindLabel)}</span>
+          </div>
+          ${taskSummary ? `<div class="awj-hint" style="margin-top:4px">任务内容：${esc(taskSummary)}</div>` : ""}
+          <div class="awj-faint" style="margin-top:4px" title="完整会话 ID：${esc(selectedId)}">编号 ${esc(shortId)}${updatedShort ? ` · 更新于 ${esc(updatedShort)}` : ""}</div>
+        </div>
+
         <div class="awj-card">
           <div class="awj-card-head">
             <span>一、运行状态与证据链深度审计</span>
@@ -403,20 +443,46 @@ window.__ModuleLoader__.load({
             <span>三、安全防线与行为告警（${events.length}）</span>
             <span class="awj-chip ${events.length ? "bad" : "ok"}">${events.length ? `共 ${events.length} 条` : "零告警"}</span>
           </div>
-          ${events.length ? events.map((e) => {
-            const info = RULE_INFO[e.rule_id] || { title: e.rule_id || "运行告警", desc: "检出异常行为或安全信号" };
-            const isCrit = e.level === "CRITICAL" || e.level === "HIGH";
-            return `
-              <div class="awj-alert-item ${isCrit ? "" : "warn"}">
-                <div class="awj-alert-title">
-                  <span>${esc(info.title)}（${esc(e.rule_id)}）</span>
-                  <span class="awj-chip ${isCrit ? "bad" : "warn"}">${esc(e.level)}</span>
+          ${events.length ? (() => {
+            const grouped = new Map();
+            for (const e of events) {
+              const key = e.rule_id || "UNKNOWN";
+              if (!grouped.has(key)) grouped.set(key, { rule_id: key, level: e.level, action_taken: e.action_taken, items: [] });
+              const g = grouped.get(key);
+              g.items.push(e);
+              if (e.level === "CRITICAL") g.level = "CRITICAL";
+              else if (e.level === "HIGH" && g.level !== "CRITICAL") g.level = "HIGH";
+            }
+            const srcMap = { llm_response: "模型回复", llm_prompt: "用户输入", tool_args: "工具入参", tool_result: "工具返回" };
+            const secKind = { openai_api_key: "OpenAI Key", github_token: "GitHub 令牌", gitlab_token: "GitLab 令牌", hf_token: "HF 令牌", bearer_token: "Bearer 凭据" };
+            const oneLine = (e) => {
+              const ev = e.evidence || {};
+              if (e.rule_id === "SEC-02") {
+                const list = (ev.secrets || []).slice(0, 2).map((s) => `${secKind[s.kind] || s.kind || "凭据"}${s.redacted ? " " + s.redacted : ""}`);
+                return `${srcMap[ev.source] || ev.source || "执行内容"}${ev.tool ? `(${ev.tool})` : ""}${list.length ? "：" + list.join("、") : ""}`;
+              }
+              if (e.rule_id === "SEC-01") return `${srcMap[ev.source] || "工具返回"}${ev.tool ? `(${ev.tool})` : ""} 检出疑似注入文本`;
+              if (e.rule_id === "BHV-02") return `工具 ${(ev.declared?.tools || [])[0] || "未知"} 连续重复 ${(ev.declared?.tools || []).length || ev.independent?.cycles || "多"} 次`;
+              return ev.tool ? `相关工具：${ev.tool}` : "";
+            };
+            return [...grouped.values()].map((grp) => {
+              const info = RULE_INFO[grp.rule_id] || { title: grp.rule_id || "运行告警", desc: "检出异常行为或安全信号" };
+              const isCrit = grp.level === "CRITICAL" || grp.level === "HIGH";
+              const details = grp.items.map(oneLine).filter(Boolean);
+              const countTag = grp.items.length > 1 ? ` × ${grp.items.length}` : "";
+              return `
+                <div class="awj-alert-item ${isCrit ? "" : "warn"}">
+                  <div class="awj-alert-title">
+                    <span>${esc(info.title)}（${esc(grp.rule_id)}）${esc(countTag)}</span>
+                    <span class="awj-chip ${isCrit ? "bad" : "warn"}">${esc(grp.level)}</span>
+                  </div>
+                  <div class="awj-alert-desc">${esc(info.desc)}</div>
+                  ${details.length ? `<div class="awj-faint" style="color:var(--awj-text)">${details.map((d) => `• ${esc(d)}`).join("<br/>")}</div>` : ""}
+                  <div class="awj-faint">处置建议：${esc(formatActions(grp.action_taken))}</div>
                 </div>
-                <div class="awj-alert-desc">${esc(info.desc)}</div>
-                <div class="awj-faint">处置建议：${esc(formatActions(e.action_taken))}</div>
-              </div>
-            `;
-          }).join("") : '<div class="awj-hint">当前会话未触发安全、循环或模型异常告警。</div>'}
+              `;
+            }).join("");
+          })() : '<div class="awj-hint">当前会话未触发安全、循环或模型异常告警。</div>'}
         </div>
 
         <div class="awj-card">
@@ -494,15 +560,17 @@ window.__ModuleLoader__.load({
           <div class="awj-backdrop ${cfg.defaultOpen ? "open" : ""}" id="backdrop"></div>
           <div class="awj-drawer ${cfg.defaultOpen ? "open" : ""}" id="drawer" role="dialog" aria-label="AWJ 实时审计面板">
             <div class="awj-head">
-              <div>
-                <h3 class="awj-title">AWJ 实时伴随审计</h3>
-                <p class="awj-sub">安全防线 · 算法画像 · 证据链核验</p>
+              <div class="awj-head-top">
+                <div>
+                  <h3 class="awj-title">AWJ 实时伴随审计</h3>
+                  <p class="awj-sub">安全防线 · 算法画像 · 证据链核验</p>
+                </div>
+                <button class="awj-btn ghost" id="closeBtn" title="收起抽屉（快捷键 Esc）" aria-label="收起抽屉">✕ 收起</button>
               </div>
               <div class="awj-head-actions">
-                <button class="awj-btn ghost" id="helpBtn" title="查看面板与指标说明">说明</button>
-                <button class="awj-btn ghost" id="openStudio" title="在浏览器打开完整控制台">Studio ↗</button>
-                <button class="awj-btn danger-ghost" id="hideFromDrawerBtn" title="彻底隐藏右下角浮窗（不影响后台监测，可在左侧栏重新打开）">隐藏浮窗</button>
-                <button class="awj-btn ghost" id="closeBtn" title="收起抽屉（快捷键 Esc）" aria-label="收起抽屉">✕</button>
+                <button class="awj-btn ghost" id="helpBtn" title="查看面板与指标说明">使用说明</button>
+                <button class="awj-btn ghost" id="openStudio" title="在浏览器打开完整控制台">独立 Studio ↗</button>
+                <button class="awj-btn danger-ghost" id="hideFromDrawerBtn" title="彻底隐藏右下角浮窗（不影响后台监测，可在左侧栏「AWJ 审计」重新打开）">隐藏右下角浮窗</button>
               </div>
             </div>
             <div class="awj-body">
@@ -625,9 +693,12 @@ window.__ModuleLoader__.load({
           if (sessSelect) {
             sessSelect.innerHTML = sessions
               .map((s) => {
-                const tag = isSubagentSession(s) ? "[后台子任务]" : "[主对话]";
-                const stText = STATUS_LABELS[s.status] || s.status || "";
-                const label = `${tag} ${shortSessionId(s.session_id)}（${stText} · ${s.call_count || 0}调用 / ${s.alert_count || 0}告警）`;
+                const tag = s.session_kind === "subagent" || isSubagentSession(s) ? "[后台]" : "[主对话]";
+                const name = s.display_title || shortSessionId(s.session_id);
+                const shortName = name.length > 18 ? name.slice(0, 17) + "…" : name;
+                const ts = fmtLocalShort(s.updated_at);
+                const alertPart = (s.alert_count || 0) > 0 ? ` · ${s.alert_count}告警` : "";
+                const label = `${tag} ${shortName}${ts ? " · " + ts : ""}${alertPart}`;
                 return `<option value="${esc(s.session_id)}" ${s.session_id === selectedId ? "selected" : ""}>${esc(label)}</option>`;
               })
               .join("");

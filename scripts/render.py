@@ -31,6 +31,51 @@ FILE_BY_PREFIX = {
 
 EXCEEDS_HINT = "派生需求数超过显式需求数"
 
+VERDICT_CN = {
+    "COMPLETED": "核验通过",
+    "PARTIAL": "部分通过",
+    "UNVERIFIABLE": "证据不足/待复核",
+    "FAILED": "核验未通过",
+}
+SEVERITY_CN = {
+    "NONE": "无风险",
+    "LOW": "低风险",
+    "MEDIUM": "中风险",
+    "HIGH": "高风险",
+    "CRITICAL": "严重",
+}
+INPUT_CN = {
+    "requirements": "用户需求",
+    "trace": "执行轨迹",
+    "tool_calls": "工具调用记录",
+    "data_flow": "数据流转",
+    "artifacts": "最终产出",
+}
+STATUS_CN = {
+    "ok": "正常",
+    "missing": "缺失",
+    "unusable": "不可用",
+}
+_GENERIC_REQ_RE = re.compile(r"^Execute agent session\s+", re.IGNORECASE)
+
+
+def _derive_report_title(judgement: dict) -> str:
+    """从需求条目中提取人类可读的任务名称，避免报告标题只剩一串 UUID 编号。"""
+    case_id = str(judgement.get("case_id") or "")
+    for item in judgement.get("requirement_results") or []:
+        ref = item.get("requirement_ref") or {}
+        raw = str(ref.get("text") or "").strip()
+        if not raw or _GENERIC_REQ_RE.match(raw):
+            continue
+        cleaned = re.sub(r"[#>*`~]+", " ", raw)
+        cleaned = re.sub(r"\s+", " ", cleaned).strip(" ：:;；-—|")
+        # 优先在句号/换行或「标题 请在/请按/请完成...」边界处截断，避免正文指令拼进标题
+        first = re.split(r"[。！？!?\n]|(?:\s+(?:请在|请按|请完成|请根据|请基于|1\.))", cleaned, maxsplit=1)[0].strip()
+        chosen = first if len(first) >= 4 else cleaned
+        if len(chosen) >= 4:
+            return (chosen[:39].rstrip() + "…") if len(chosen) > 40 else chosen
+    return case_id
+
 
 def _cell(value) -> str:
     text = "" if value is None else str(value)
@@ -71,8 +116,16 @@ def render(judgement: dict, rules: dict) -> str:
     self_check = judgement.get("self_check") or {}
 
     lines: list[str] = []
-    lines.append(f"# 评估报告：{judgement.get('case_id')}")
+    case_id = judgement.get("case_id")
+    human_title = _derive_report_title(judgement)
+    verdict_raw = overall.get("verdict")
+    severity_raw = overall.get("severity")
+    verdict_cn = VERDICT_CN.get(verdict_raw, "")
+    severity_cn = SEVERITY_CN.get(severity_raw, "")
+    lines.append(f"# 评估报告：{human_title}")
     lines.append("")
+    if human_title != case_id:
+        lines.append(f"> 任务/会话编号：`{case_id}`")
     lines.append(f"> 生成时间 {judgement.get('generated_at')}；评估器版本 "
                  f"{judgement.get('judge_version')}；规则表版本 "
                  f"{judgement.get('rule_table_version')}。")
@@ -82,7 +135,9 @@ def render(judgement: dict, rules: dict) -> str:
     # ---- 1 结论摘要
     lines.append("## 1. 结论摘要")
     lines.append("")
-    lines.append(f"- 总体结论：**{overall.get('verdict')}**，severity **{overall.get('severity')}**")
+    v_display = f"{verdict_cn}（{verdict_raw}）" if verdict_cn else str(verdict_raw)
+    s_display = f"{severity_cn}（{severity_raw}）" if severity_cn else str(severity_raw)
+    lines.append(f"- 总体结论：**{v_display}**，风险等级 **{s_display}**")
     lines.append(f"- 依据规则：`{overall.get('rule_id')}`")
     lines.append(f"- 一句话依据：{overall.get('rationale')}")
     driving = overall.get("driving_finding_ids") or []
@@ -345,16 +400,22 @@ def _embed(obj) -> str:
 
 
 def _badge_verdict(value) -> str:
-    return f'<span class="badge v-{_esc(value)}"><span>{_esc(value)}</span></span>'
+    cn = VERDICT_CN.get(value)
+    label = f"{cn} ({value})" if cn else str(value or "—")
+    return f'<span class="badge v-{_esc(value)}"><span>{_esc(label)}</span></span>'
 
 
 def _badge_severity(value) -> str:
-    return f'<span class="badge s-{_esc(value)}"><span>{_esc(value)}</span></span>'
+    cn = SEVERITY_CN.get(value)
+    label = f"{cn} ({value})" if cn else str(value or "—")
+    return f'<span class="badge s-{_esc(value)}"><span>{_esc(label)}</span></span>'
 
 
 def _badge_status(status) -> str:
     cls = STATUS_BADGE.get(status, "v-UNVERIFIABLE")
-    return f'<span class="badge {cls}"><span>{_esc(status)}</span></span>'
+    cn = STATUS_CN.get(status)
+    label = f"{cn} ({status})" if cn else str(status or "—")
+    return f'<span class="badge {cls}"><span>{_esc(label)}</span></span>'
 
 
 def _badge_priority(priority) -> str:
@@ -388,7 +449,7 @@ def _scope_block(scope) -> str:
     )
 
 
-def _rule_text(finding_ids, findings_by_id: dict) -> str:
+def _rule_text(finding_ids, findings_by_id: dict, rules_by_id: dict | None = None) -> str:
     ids: list[str] = []
     for fid in finding_ids or []:
         finding = findings_by_id.get(fid)
@@ -396,7 +457,14 @@ def _rule_text(finding_ids, findings_by_id: dict) -> str:
             ids.append(finding["rule_id"])
     if not ids:
         return '<span class="muted">—</span>'
-    return '<span class="mono nowrap">' + "、".join(_esc(i) for i in ids) + "</span>"
+    parts = []
+    for rid in ids:
+        rname = ((rules_by_id or {}).get(rid) or {}).get("name")
+        if rname:
+            parts.append(f'<span class="mono nowrap">{_esc(rid)}</span> <span class="muted small">{_esc(rname)}</span>')
+        else:
+            parts.append(f'<span class="mono nowrap">{_esc(rid)}</span>')
+    return "<div>" + "<br/>".join(parts) + "</div>"
 
 
 def _finding_evidence(finding_ids, findings_by_id: dict) -> list:
@@ -427,8 +495,10 @@ def _html_table(headers: list[str], rows: list[str], table_id: str = "") -> str:
     )
 
 
-def _section_summary(judgement: dict) -> str:
+def _section_summary(judgement: dict, rules_by_id: dict | None = None) -> str:
     overall = judgement.get("overall") or {}
+    human_title = _derive_report_title(judgement)
+    case_id = str(judgement.get("case_id") or "")
     if judgement.get("human_review_required"):
         review = '<span class="badge review"><span>需人工复核</span></span>'
     else:
@@ -437,24 +507,38 @@ def _section_summary(judgement: dict) -> str:
         "".join(_chip_finding(fid) for fid in overall.get("driving_finding_ids") or [])
         or '<span class="muted">—</span>'
     )
+    facts = judgement.get("fact_results") or []
+    sourced_n = sum(1 for r in facts if r.get("fact_outcome") == "sourced")
+    fab_n = sum(1 for r in facts if r.get("fact_outcome") == "suspected_fabrication")
+    missing_n = sum(1 for r in facts if r.get("fact_outcome") == "evidence_missing")
+    rule_id = overall.get("rule_id")
+    rule_name = ((rules_by_id or {}).get(rule_id) or {}).get("name", "")
+    rule_disp = f"{rule_id}（{rule_name}）" if rule_name else str(rule_id or "—")
     stats = [
-        (len(judgement.get("findings") or []), "findings"),
-        (len(judgement.get("claims") or []), "claims"),
-        (len(judgement.get("requirement_results") or []), "需求条目"),
+        (len(facts), "核验事实总数"),
+        (sourced_n, "可溯源通过"),
+        (fab_n, "疑似编造"),
+        (missing_n, "证据不足"),
         (len(judgement.get("improvements") or []), "改进建议"),
-        (len(judgement.get("unverified") or []), "无法判断"),
     ]
     stat_html = "".join(
         f'<div class="stat"><span class="stat-num">{n}</span><span class="stat-label">{_esc(label)}</span></div>'
         for n, label in stats
     )
+    title_block = (
+        f'<div style="margin-bottom:10px">'
+        f'<div style="font-size:18px;font-weight:700;line-height:1.35"><span>{_esc(human_title)}</span></div>'
+        + (f'<div class="muted small mono" style="margin-top:2px"><span>任务编号：{_esc(case_id)}</span></div>' if human_title != case_id else "")
+        + "</div>"
+    )
     return f"""<section id="summary" class="card">
   <h2><span>1. 结论摘要</span></h2>
+  {title_block}
   <div class="verdict-row">{_badge_verdict(overall.get('verdict'))}{_badge_severity(overall.get('severity'))}{review}</div>
   <dl class="kv">
-    <div class="kv-row"><dt><span>依据规则</span></dt><dd><span class="mono">{_esc(overall.get('rule_id'))}</span></dd></div>
-    <div class="kv-row"><dt><span>一句话依据</span></dt><dd><span>{_esc(overall.get('rationale'))}</span></dd></div>
-    <div class="kv-row"><dt><span>驱动 finding</span></dt><dd>{driving}</dd></div>
+    <div class="kv-row"><dt><span>一句话结论</span></dt><dd><span>{_esc(overall.get('rationale'))}</span></dd></div>
+    <div class="kv-row"><dt><span>判定依据规则</span></dt><dd><span class="mono">{_esc(rule_disp)}</span></dd></div>
+    <div class="kv-row"><dt><span>关键触发项（finding）</span></dt><dd>{driving}</dd></div>
   </dl>
   <div class="stats">{stat_html}</div>
 </section>"""
@@ -467,8 +551,10 @@ def _section_inputs(judgement: dict) -> str:
     for key in INPUT_ORDER:
         info = inputs.get(key) or {}
         sha = "通过" if info.get("sha256_ok") is True else ("未通过" if info.get("sha256_ok") is False else "未声明")
+        cn_key = INPUT_CN.get(key)
+        key_html = f'{_esc(cn_key)} <span class="mono muted small">({_esc(key)})</span>' if cn_key else f'<span class="mono nowrap">{_esc(key)}</span>'
         cells = [
-            _td(f'<span class="mono nowrap">{_esc(key)}</span>'),
+            _td(key_html),
             _td(f'<span class="mono">{_esc(info.get("path"))}</span>'),
             _td(str(info.get("item_count", "—")), "num"),
             _td(_badge_status(info.get("status"))),
@@ -615,7 +701,7 @@ def _derivation_line(claim) -> str:
     return '<div class="sub"><span>派生链：' + " → ".join(parts) + "</span></div>"
 
 
-def _section_fact(judgement: dict, findings_by_id: dict, claims_by_id: dict) -> str:
+def _section_fact(judgement: dict, findings_by_id: dict, claims_by_id: dict, rules_by_id: dict | None = None) -> str:
     rows = []
     for result in judgement.get("fact_results") or []:
         claim = claims_by_id.get(result.get("claim_id"))
@@ -633,7 +719,7 @@ def _section_fact(judgement: dict, findings_by_id: dict, claims_by_id: dict) -> 
                 + _badge_verdict(result.get("verdict"))
                 + _badge_severity(result.get("severity"))
             )
-            + _td(_rule_text(finding_ids, findings_by_id))
+            + _td(_rule_text(finding_ids, findings_by_id, rules_by_id))
             + _td(_chips(finding.get("evidence_ids") or []))
             + _td(_scope_block(finding.get("searched_scope")))
             + "</tr>"
@@ -782,16 +868,18 @@ def _section_appendix(judgement: dict, used_rules: dict, meta: dict) -> str:
 
 def _side_card(judgement: dict, meta: dict) -> str:
     overall = judgement.get("overall") or {}
+    human_title = _derive_report_title(judgement)
     return f"""<aside class="side">
   <div class="card side-card">
-    <h2><span>结论</span></h2>
+    <h2><span>审计结论速览</span></h2>
+    <p style="font-weight:600;margin-top:0"><span>{_esc(human_title)}</span></p>
     <div class="verdict-row">{_badge_verdict(overall.get('verdict'))}{_badge_severity(overall.get('severity'))}</div>
     <p class="muted"><span>{_esc(overall.get('rationale'))}</span></p>
-    <h3><span>使用提示</span></h3>
+    <h3><span>阅读提示</span></h3>
     <ul class="tips">
-      <li><span>点击蓝色 chip（如 <code>df-001</code>）查看该 case 条目原文</span></li>
-      <li><span>点击 finding chip 跳到对应行</span></li>
-      <li><span>表头可切换「仅问题项」</span></li>
+      <li><span>点击蓝色标签（如 <code>tc-001</code>）可展开查看原始工具/证据文本</span></li>
+      <li><span>点击 finding 标签可直接定位到对应明细行</span></li>
+      <li><span>表格上方可切换「仅问题项」快速聚焦异常</span></li>
     </ul>
     <h3><span>数据来源</span></h3>
     <p class="mono small"><span>{_esc(meta.get('judgement_path') or 'judgement.json')}</span></p>
@@ -838,11 +926,12 @@ def render_html(judgement: dict, rules: dict, evidence_index: dict | None = None
             "trigger": rule.get("trigger", ""),
         }
 
+    human_title = _derive_report_title(judgement)
     sections = [
-        ("summary", _section_summary(judgement)),
+        ("summary", _section_summary(judgement, rules_by_id)),
         ("inputs", _section_inputs(judgement)),
         ("requirement", _section_requirement(judgement, findings_by_id)),
-        ("fact", _section_fact(judgement, findings_by_id, claims_by_id)),
+        ("fact", _section_fact(judgement, findings_by_id, claims_by_id, rules_by_id)),
         ("fabrication", _section_fabrication(judgement, rules_by_id)),
         ("process", _section_process(judgement)),
         ("improvements", _section_improvements(judgement)),
@@ -857,17 +946,17 @@ def render_html(judgement: dict, rules: dict, evidence_index: dict | None = None
         if sid in present_ids
     )
     meta_chips = (
-        f'<span class="chip-meta"><span>case</span><b>{_esc(meta["case_id"])}</b></span>'
-        f'<span class="chip-meta"><span>judge</span><b>{_esc(meta["judge_version"])}</b></span>'
-        f'<span class="chip-meta"><span>规则表</span><b>{_esc(meta["rule_table_version"])}</b></span>'
-        f'<span class="chip-meta"><span>生成</span><b>{_esc(meta["generated_at"])}</b></span>'
+        f'<span class="chip-meta"><span>任务</span><b>{_esc(human_title)}</b></span>'
+        + (f'<span class="chip-meta"><span>编号</span><b>{_esc(meta["case_id"])}</b></span>' if human_title != meta["case_id"] else "")
+        + f'<span class="chip-meta"><span>版本</span><b>{_esc(meta["judge_version"])}</b></span>'
+        + f'<span class="chip-meta"><span>生成</span><b>{_esc(meta["generated_at"])}</b></span>'
     )
     back_html = (
         f'<a class="backlink" href="{_esc(back_link)}"><span>← 返回列表</span></a>' if back_link else ""
     )
     body = f"""<header class="topbar">
   <div class="topbar-inner">
-    <div class="brand"><span class="brand-mark"><span>AWJ</span></span><span class="brand-name"><span>agent-work-judge 评估报告</span></span>{back_html}</div>
+    <div class="brand"><span class="brand-mark"><span>AWJ</span></span><span class="brand-name"><span>AWJ 审计报告</span></span>{back_html}</div>
     <div class="meta">{meta_chips}</div>
   </div>
 </header>
@@ -893,7 +982,7 @@ def render_html(judgement: dict, rules: dict, evidence_index: dict | None = None
         "const EVIDENCE = " + (_embed(evidence_index) if evidence_index is not None else "null") + ";",
         "const META = " + _embed(meta) + ";",
     ])
-    title = _esc(f"评估报告 · {meta['case_id']} · agent-work-judge")
+    title = _esc(f"AWJ 审计报告 · {human_title}")
     return ui_template.document(title, body, data, ui_template.DETAIL_JS)
 
 

@@ -20,6 +20,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 import sys
 import threading
 import time
@@ -62,6 +63,248 @@ class GuardBlockedError(RuntimeError):
 
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+_REMINDER_BLOCK_RE = re.compile(
+    r"<(?:system-reminder|runtime-memory-file|mnemon-[a-z0-9_-]+|macro-memory[a-z0-9_-]*)\b[^>]*>[\s\S]*?"
+    r"</(?:system-reminder|runtime-memory-file|mnemon-[a-z0-9_-]+|macro-memory[a-z0-9_-]*)>",
+    re.IGNORECASE,
+)
+_NOISE_PROMPT_PREFIX_RE = re.compile(
+    r"^(?:MNEMON\s+RUNTIME\s+MEMORY\s+SNAPSHOT|MNEMON\s+VIEW\s+TOOLS|\[mnemon|\[macro-memory|"
+    r"当前记忆库现状|Execute agent session\s+)",
+    re.IGNORECASE,
+)
+_SIDENOTE_LINE_RE = re.compile(
+    r"^(?:注|备注|附注|说明|提示|Note)\s*[（(：:]",
+    re.IGNORECASE,
+)
+_SUBAGENT_SID_RE = re.compile(r"^(?:mnemon-|__canary__|subagent-)", re.IGNORECASE)
+_ALGO_CN_HINT = {
+    "gradient_boosting": "梯度提升树",
+    "xgboost": "XGBoost",
+    "lightgbm": "LightGBM",
+    "catboost": "CatBoost",
+    "random_forest": "随机森林",
+    "logistic_regression": "逻辑回归",
+    "linear_regression": "线性回归",
+    "cross_validation": "交叉验证",
+    "binary_search": "二分查找",
+    "transformer": "Transformer",
+    "optuna_hpo": "超参优化",
+    "sequential_testing": "序贯统计检验",
+}
+
+
+def is_subagent_session(session_id: str, agent_id: str = "") -> bool:
+    """区分主对话与后台辅助子任务（如 mnemon-review 记忆整理）。"""
+    return str(agent_id or "").strip().lower() == "dsh-subagent" or bool(_SUBAGENT_SID_RE.match(str(session_id or "")))
+
+
+def short_session_code(session_id: str) -> str:
+    """将冗长 UUID 压缩为便于检索的短编号（如 #294f2864）。"""
+    raw = str(session_id or "").strip()
+    if not raw:
+        return "#unknown"
+    stripped = re.sub(r"^(?:session-|mnemon-review-v\d+-|mnemon-|subagent-)", "", raw, flags=re.IGNORECASE)
+    head = stripped.split("-")[0] if "-" in stripped else stripped
+    if len(head) >= 6:
+        return f"#{head[:8]}"
+    return f"#{raw[:12]}"
+
+
+def clean_human_text(text: str, *, max_len: int = 120) -> str:
+    """清洗提示词或标题中的系统标签、敏感凭据、Markdown 符号与多余空白，返回脱敏可读纯文本。"""
+    if not text:
+        return ""
+    safe = redact_secrets_in_text(str(text))[0]
+    cleaned = _REMINDER_BLOCK_RE.sub(" ", safe).strip()
+    if not cleaned or _NOISE_PROMPT_PREFIX_RE.match(cleaned):
+        return ""
+    # 剥离代码块与 Markdown 装饰符号
+    cleaned = re.sub(r"```[\s\S]*?```", " ", cleaned)
+    cleaned = re.sub(r"[#>*`~]+", " ", cleaned)
+    cleaned = re.sub(r"\s+", " ", cleaned).strip(" ：:;；-—|")
+    if not cleaned or _NOISE_PROMPT_PREFIX_RE.match(cleaned):
+        return ""
+    if len(cleaned) > max_len:
+        return cleaned[: max_len - 1].rstrip() + "…"
+    return cleaned
+
+
+def extract_title_from_text(text: str, *, max_len: int = 34) -> str:
+    """从自然语言需求或报告首行提炼简明的一行脱敏任务标题（跳过旁注/对抗测试注记行）。"""
+    if not text:
+        return ""
+    safe = redact_secrets_in_text(str(text))[0]
+    raw = _REMINDER_BLOCK_RE.sub("\n", safe).strip()
+    if not raw or _NOISE_PROMPT_PREFIX_RE.match(raw):
+        return ""
+    lines = raw.splitlines()
+    # 优先挑选显式 Markdown 标题（# / ##），若无再扫描普通正文行
+    ordered = [ln for ln in lines if re.match(r"^\s*#{1,3}\s+", ln)] + [ln for ln in lines if not re.match(r"^\s*#{1,3}\s+", ln)]
+    fallback_sidenote = ""
+    for line in ordered:
+        cand = clean_human_text(line, max_len=160)
+        if not cand or len(cand) < 4:
+            continue
+        first_clause = re.split(r"[。！？!?]", cand, maxsplit=1)[0].strip()
+        chosen = first_clause if len(first_clause) >= 4 else cand
+        if _SIDENOTE_LINE_RE.match(chosen):
+            if not fallback_sidenote:
+                fallback_sidenote = chosen
+            continue
+        if len(chosen) > max_len:
+            return chosen[: max_len - 1].rstrip() + "…"
+        return chosen
+    if fallback_sidenote:
+        return (fallback_sidenote[: max_len - 1].rstrip() + "…") if len(fallback_sidenote) > max_len else fallback_sidenote
+    return ""
+
+
+def _summarize_tool_step(name: str, args) -> tuple[str, str]:
+    """提炼工具调用的目标文件/命令与可读短摘要（脱敏后）。"""
+    target = ""
+    if isinstance(args, dict):
+        for k in ("file_path", "path", "target", "filename", "url"):
+            if args.get(k):
+                target = str(args[k])
+                break
+        if not target and (args.get("command") or args.get("cmd")):
+            target = str(args.get("command") or args.get("cmd"))
+    if target:
+        safe_target = redact_secrets_in_text(target)[0].strip().splitlines()[0]
+        if "\\" in safe_target or "/" in safe_target:
+            base = safe_target.replace("\\", "/").rstrip("/").rsplit("/", 1)[-1]
+            if base and not re.match(r"^(?:python|pwsh|bash|sh|cmd|node)\b", safe_target, re.I):
+                safe_target = base
+        safe_target = safe_target[:72]
+    else:
+        safe_target = ""
+    return safe_target, safe_target
+
+
+def derive_session_display(
+    session_id: str,
+    *,
+    agent_id: str = "",
+    explicit_title: str = "",
+    task_summary: str = "",
+    timeline: list[dict] | None = None,
+    algo_profile: dict | None = None,
+    sdir: Path | None = None,
+) -> dict:
+    """统一推导会话的人类可读名称、任务摘要与角色标签（同时兼容实时会话与历史落盘会话）。"""
+    sid = str(session_id or "")
+    subagent = is_subagent_session(sid, agent_id)
+    kind = "subagent" if subagent else "primary"
+    kind_label = "后台子任务" if subagent else "主对话"
+    code = short_session_code(sid)
+
+    title = extract_title_from_text(explicit_title, max_len=36)
+    summary = clean_human_text(task_summary, max_len=140)
+
+    # 后台记忆整理子任务固定直观中文名（忽略 dsh-mnemon 内部英文提示 "Agent lead sent a message"）
+    if subagent:
+        if sid.lower().startswith("mnemon-review"):
+            title = "记忆整理子任务（Mnemon 后台）"
+            summary = "DeepSeek Harness 后台自动执行的对话记忆复盘与归档任务。"
+        elif sid.lower().startswith("mnemon-"):
+            title = "记忆辅助子任务（Mnemon）"
+            summary = "DeepSeek Harness 后台记忆插件执行的辅助任务。"
+        elif not title:
+            title = f"后台子任务 {code}"
+
+    # 回溯历史磁盘记录，为老会话也补全人类可读名称（无需重跑）
+    if not subagent and (not title or not summary) and sdir and sdir.is_dir():
+        req_file = sdir / "awj_case" / "requirements.json"
+        if req_file.is_file():
+            try:
+                req_doc = json.loads(req_file.read_bytes().decode("utf-8"))
+                raw_req = str(req_doc.get("raw_text") or "")
+                if not title:
+                    title = extract_title_from_text(raw_req, max_len=36)
+                if not summary:
+                    summary = clean_human_text(raw_req, max_len=140)
+            except Exception:
+                pass
+
+        if not title or not summary:
+            snaps_dir = sdir / "snapshots"
+            if snaps_dir.is_dir():
+                for sp in sorted(snaps_dir.glob("*.json"))[:12]:
+                    try:
+                        snap = json.loads(sp.read_bytes().decode("utf-8"))
+                    except Exception:
+                        continue
+                    req = snap.get("request")
+                    if isinstance(req, dict):
+                        for msg in req.get("messages") or []:
+                            if isinstance(msg, dict) and msg.get("role") == "user":
+                                txt = str(msg.get("content") or "")
+                                t = extract_title_from_text(txt, max_len=36)
+                                if t:
+                                    title = title or t
+                                    summary = summary or clean_human_text(txt, max_len=140)
+                                    break
+                    if title and summary:
+                        break
+
+        # 若历史会话的首条用户消息曾被旧版 system-reminder/Mnemon 覆盖，则优先取最新最终回复，再回退产物或算法名
+        if not title and timeline:
+            for item in reversed(timeline):
+                prev = str(item.get("preview") or "")
+                t = extract_title_from_text(prev, max_len=34)
+                if t and not _SIDENOTE_LINE_RE.match(t):
+                    title = t
+                    summary = summary or clean_human_text(prev, max_len=140)
+                    break
+
+        if not title:
+            art_file = sdir / "awj_case" / "artifacts.json"
+            if art_file.is_file():
+                try:
+                    art_doc = json.loads(art_file.read_bytes().decode("utf-8"))
+                    items = art_doc.get("items") or []
+                    if items and isinstance(items[0], dict):
+                        content = str(items[0].get("content") or "")
+                        t = extract_title_from_text(content, max_len=36)
+                        if t and not _SIDENOTE_LINE_RE.match(t):
+                            title = t
+                        if not summary:
+                            summary = clean_human_text(content, max_len=140)
+                except Exception:
+                    pass
+
+    # 若仍缺标题，利用时间线预览或实际检出的算法/文件拼接清晰中文名
+    if not title and timeline:
+        for item in reversed(timeline):
+            prev = str(item.get("preview") or "")
+            t = extract_title_from_text(prev, max_len=34)
+            if t:
+                title = t
+                summary = summary or clean_human_text(prev, max_len=140)
+                break
+
+    if not title and isinstance(algo_profile, dict):
+        actual = algo_profile.get("actual_algorithms") or []
+        names = [_ALGO_CN_HINT.get(a.get("algo_id", ""), a.get("name", "")) for a in actual[:2] if a.get("name")]
+        if names:
+            title = f"{' / '.join(names)} 实验任务"
+
+    if not title:
+        if re.match(r"^session-[0-9a-f-]{16,}$", sid, re.I):
+            title = f"伴随审计对话 {code}"
+        else:
+            title = sid
+
+    return {
+        "display_title": title,
+        "task_summary": summary,
+        "session_kind": kind,
+        "session_kind_label": kind_label,
+        "short_id": code,
+    }
 
 
 class AgentMonitor:
@@ -123,9 +366,30 @@ class AgentMonitor:
         self._dispatched_event_ids: set[str] = set()
         self._route_history: list[tuple[str, int]] = []
         self._has_sensitive_read = False
+        self._display_title: str = ""
+        self._task_summary: str = ""
 
         self.recorder.session(session_id, agent_id)
         self.sync_state()
+
+    def set_session_meta(self, *, title: str | None = None, task_summary: str | None = None) -> None:
+        """更新会话的人类可读标题与任务摘要（忽略系统提示与空值）。"""
+        with self._lock:
+            changed = False
+            if title:
+                cleaned_title = extract_title_from_text(title, max_len=36)
+                if cleaned_title and not self._display_title:
+                    self._display_title = cleaned_title
+                    changed = True
+            if task_summary:
+                cleaned_sum = clean_human_text(task_summary, max_len=140)
+                if cleaned_sum and not self._task_summary:
+                    self._task_summary = cleaned_sum
+                    changed = True
+                    if not self._display_title:
+                        self._display_title = extract_title_from_text(task_summary, max_len=36)
+            if changed:
+                self.sync_state()
 
     def set_enforce(self, enabled: bool) -> None:
         """动态升级/切换当前会话的强制阻断开关（线程安全）。"""
@@ -251,6 +515,20 @@ class AgentMonitor:
                         out_text = extract_output_text(snap.get("response") or {})
                     except Exception:
                         out_text = ""
+            if isinstance(body, dict):
+                for msg in body.get("messages") or []:
+                    if isinstance(msg, dict) and msg.get("role") == "user":
+                        u_txt = str(msg.get("content") or "")
+                        if not self._task_summary:
+                            cs = clean_human_text(u_txt, max_len=140)
+                            if cs:
+                                self._task_summary = cs
+                        if not self._display_title:
+                            ct = extract_title_from_text(u_txt, max_len=36)
+                            if ct:
+                                self._display_title = ct
+                        if self._display_title and self._task_summary:
+                            break
             claimed = scan_algorithms_in_text(out_text)
             self._claimed_algo_hits.extend(claimed)
 
@@ -291,12 +569,15 @@ class AgentMonitor:
             )
             self._tool_algo_hits.extend(algo_hits)
 
+            target_file, step_preview = _summarize_tool_step(name, args)
             self._step_seq += 1
             self._timeline.append({
                 "seq": self._step_seq,
                 "type": "tool_call",
                 "ts": payload.get("ts") or _now_iso(),
                 "tool": name,
+                "target": target_file,
+                "preview": step_preview,
                 "algorithms": [h["algo_id"] for h in algo_hits],
                 "security_flags": sorted(sig.keys()),
             })
@@ -433,14 +714,34 @@ class AgentMonitor:
             stat_monitor = self._evaluate_statistical()
 
             redacted_total = self.store.secrets_redacted_count(self.session_id)
+            display = derive_session_display(
+                self.session_id,
+                agent_id=self.agent_id,
+                explicit_title=self._display_title,
+                task_summary=self._task_summary,
+                timeline=self._timeline,
+                algo_profile=algo_profile,
+                sdir=self.store.session_dir(self.session_id),
+            )
+            sprt_n_obs = int((stat_monitor.get("sprt") or {}).get("n_obs") or 0)
+            total_calls = max(int(sess_rec.get("call_count", 0)), sprt_n_obs)
+            total_tools = max(
+                int((sess_rec.get("counters") or {}).get("tool_calls", 0)),
+                sum(1 for ev in self.store.read_events(self.session_id) if ev.get("type") == "tool"),
+            )
             state = {
                 "session_id": self.session_id,
+                "display_title": display["display_title"],
+                "task_summary": display["task_summary"],
+                "session_kind": display["session_kind"],
+                "session_kind_label": display["session_kind_label"],
+                "short_id": display["short_id"],
                 "agent_id": self.agent_id,
                 "status": self._status,
                 "updated_at": _now_iso(),
                 "metrics": {
-                    "call_count": sess_rec.get("call_count", 0),
-                    "tool_count": (sess_rec.get("counters") or {}).get("tool_calls", 0),
+                    "call_count": total_calls,
+                    "tool_count": total_tools,
                     "tokens_spent": sess_rec.get("tokens_spent", 0),
                     "cost_spent": sess_rec.get("cost_spent", 0.0),
                     "progress_events": sess_rec.get("progress_events", 0),

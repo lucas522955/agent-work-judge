@@ -250,6 +250,7 @@ export function apply(ctx, rawConfig = {}) {
 
   // 每个会话的实时上下文缓冲（用于配对 DSH session/event 的 user/message 与 tool/call ↔ tool/result）
   const sessionPrompts = new Map();       // sid -> latest user prompt
+  const sessionTitles = new Map();        // sid -> human-readable conversation title
   const pendingToolCalls = new Map();     // sid -> Map<callId, { tool, args }>
 
   async function ensureBridge() {
@@ -380,11 +381,20 @@ export function apply(ctx, rawConfig = {}) {
       const isSubagent = session?.header?.origin === 'subagent';
       const sid = noteSession(sanitizeSessionId(rawSid), { isBackground: isSubagent });
       const agentId = isSubagent ? 'dsh-subagent' : 'dsh-agent';
+      const nativeTitle = String(session?.header?.title || session?.title || session?.name || '').trim();
+      if (nativeTitle && !sessionTitles.has(sid)) {
+        sessionTitles.set(sid, nativeTitle);
+      }
       const data = event?.data || {};
 
       if (type === 'user/message') {
         const prompt = stripSystemReminders(extractBlocksText(data?.message?.content ?? data?.content));
-        if (prompt) sessionPrompts.set(sid, prompt);
+        if (prompt) {
+          sessionPrompts.set(sid, prompt);
+          if (!sessionTitles.has(sid)) {
+            sessionTitles.set(sid, prompt.split(/\r?\n/)[0].slice(0, 60));
+          }
+        }
         return undefined;
       }
 
@@ -436,6 +446,8 @@ export function apply(ctx, rawConfig = {}) {
           const res = await client.ingest({
             session_id: sid,
             agent_id: agentId,
+            session_title: sessionTitles.get(sid) || '',
+            task_summary: sessionPrompts.get(sid) || '',
             event_type: 'tool_call',
             enforce: config.enforce,
             tool: toolName,
@@ -465,6 +477,8 @@ export function apply(ctx, rawConfig = {}) {
           client.ingest({
             session_id: sid,
             agent_id: agentId,
+            session_title: sessionTitles.get(sid) || '',
+            task_summary: prompt,
             event_type: 'llm_call',
             enforce: config.enforce,
             requested_model: model,

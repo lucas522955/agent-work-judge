@@ -35,6 +35,14 @@ _OBSERVER_OUTPUT_RE = re.compile(
     r"^(?:Session\s+\S+\s+(?:\[|algorithms\s+\()|AWJ\s+(?:auto-judge|session status|algorithm profile)\b)",
     re.IGNORECASE,
 )
+_AWJ_TELEMETRY_CLAUSE_RE = re.compile(
+    r"(?:awj_(?:session_status|algorithm_profile|auto_judge)|"
+    r"\bSPRT\s*(?:=|:|：)\s*(?:accept_h0|accept_h1|continue)|"
+    r"\bCUSUM\s*(?:\([^)]*\))?\s*(?:=|:|：)|"
+    r"\bLLR\s*=|"
+    r"序贯统计漂移监测|基线稳定|漂移监测)",
+    re.IGNORECASE,
+)
 _NEGATED_CLAIM_RE = re.compile(
     r"(?:未实现|未使用|暂不实现|暂未(?:使用|实现|采用|运行|检出)|并未(?:使用|实现|采用|运行|出现)|"
     r"没有真正|没有.{0,10}(?:使用|调用|import|引入|采用|实现|运行)|未采用|未运行|未检出|"
@@ -478,6 +486,8 @@ def scan_algorithms_in_text(text: str, *, kb: dict | None = None) -> list[dict]:
             if not any(re.search(pat, clause, re.IGNORECASE) for pat in algo["patterns"]):
                 continue
             if _NEGATED_CLAIM_RE.search(clause):
+                continue
+            if algo["id"] == "sequential_testing" and _AWJ_TELEMETRY_CLAUSE_RE.search(clause):
                 continue
             matched_affirmative = True
             break

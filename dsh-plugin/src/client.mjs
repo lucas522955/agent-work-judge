@@ -128,16 +128,18 @@ const STYLES = `
 .awj-dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; }
 .awj-dot.warn { background: #f59e0b; }
 .awj-dot.alert { background: #ef4444; }
-.awj-backdrop { position: fixed; inset: 0; z-index: 9990; pointer-events: auto; background: rgba(0, 0, 0, 0.28); display: none; }
+.awj-backdrop { position: fixed; top: max(44px, env(titlebar-area-height, 44px)); left: 0; right: 0; bottom: 0; z-index: 9990; pointer-events: auto; background: rgba(0, 0, 0, 0.24); display: none; }
 .awj-backdrop.open { display: block; }
 .awj-drawer {
-  position: fixed; top: 0; right: 0; width: 460px; max-width: 94vw; height: 100vh; z-index: 10000;
+  position: fixed; top: max(52px, calc(env(titlebar-area-height, 44px) + 8px)); right: 12px; bottom: 12px;
+  width: 460px; max-width: calc(100vw - 24px); z-index: 10000;
   pointer-events: auto;
-  background: var(--awj-bg); color: var(--awj-text); border-left: 1px solid var(--awj-border);
-  box-shadow: -12px 0 36px rgba(0, 0, 0, 0.32); display: none; flex-direction: column;
+  background: var(--awj-bg); color: var(--awj-text); border: 1px solid var(--awj-border); border-radius: 12px; overflow: hidden;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.28); display: none; flex-direction: column;
 }
 .awj-drawer.open { display: flex; }
-.awj-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; padding: 14px 16px; border-bottom: 1px solid var(--awj-border); background: var(--awj-surface); }
+.awj-head { display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 14px 16px; border-bottom: 1px solid var(--awj-border); background: var(--awj-surface); }
+.awj-head-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .awj-body { padding: 14px 16px 24px; overflow-y: auto; flex: 1; font-size: 13px; line-height: 1.55; }
 .awj-card { background: var(--awj-surface); border: 1px solid var(--awj-border); border-radius: var(--awj-radius); padding: 12px 14px; margin-bottom: 12px; }
 .awj-card-head { margin: 0 0 8px 0; font-size: 12.5px; font-weight: 700; display: flex; justify-content: space-between; align-items: center; gap: 8px; }
@@ -216,11 +218,13 @@ export function mountJudgeOverlay(hostElement, config = {}) {
     <div class="awj-backdrop ${config.defaultOpen ? 'open' : ''}" id="backdrop"></div>
     <div class="awj-drawer ${config.defaultOpen ? 'open' : ''}" id="drawer">
       <div class="awj-head">
-        <div><strong>AWJ 实时伴随审计</strong><div class="awj-faint">安全防线 · 算法画像 · 证据链核验</div></div>
-        <div style="display:flex;gap:6px">
-          <button class="awj-btn ghost" id="openStudio">Studio ↗</button>
-          <button class="awj-btn ghost" id="hideFromDrawerBtn">隐藏浮窗</button>
-          <button class="awj-btn ghost" id="closeBtn">✕</button>
+        <div class="awj-head-top">
+          <div><strong>AWJ 实时伴随审计</strong><div class="awj-faint">安全防线 · 算法画像 · 证据链核验</div></div>
+          <button class="awj-btn ghost" id="closeBtn">✕ 收起</button>
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button class="awj-btn ghost" id="openStudio">独立 Studio ↗</button>
+          <button class="awj-btn ghost" id="hideFromDrawerBtn">隐藏右下角浮窗</button>
         </div>
       </div>
       <div class="awj-body">
@@ -289,9 +293,11 @@ export function mountJudgeOverlay(hostElement, config = {}) {
       }
       sessSelect.innerHTML = sessions
         .map((s) => {
-          const tag = isSubagentSession(s) ? '[后台子任务]' : '[主对话]';
+          const tag = s.session_kind === 'subagent' || isSubagentSession(s) ? '[后台]' : '[主对话]';
+          const name = s.display_title || s.session_id;
+          const shortName = name.length > 20 ? name.slice(0, 19) + '…' : name;
           const stText = STATUS_LABELS[s.status] || s.status || '';
-          return `<option value="${esc(s.session_id)}" ${s.session_id === selectedId ? 'selected' : ''}>${esc(tag)} ${esc(s.session_id)}（${esc(stText)}）</option>`;
+          return `<option value="${esc(s.session_id)}" ${s.session_id === selectedId ? 'selected' : ''}>${esc(tag)} ${esc(shortName)}（${esc(stText)}）</option>`;
         })
         .join('');
 
@@ -309,9 +315,11 @@ export function mountJudgeOverlay(hostElement, config = {}) {
 
       const verdictMeta = awj?.ok && awj?.overall ? VERDICT_INFO[awj.overall.verdict] : null;
       const redactedTotal = Number(g.secrets_redacted_total ?? m.secrets_redacted ?? 0);
+      const displayTitle = st.display_title || selectedId;
       content.innerHTML = `
         <div class="awj-card">
-          <div class="awj-card-head"><span>状态与证据链审计</span><span class="awj-chip ${g.quarantined ? 'bad' : 'ok'}">${g.enforce ? '严格护栏' : '仅监测告警'}</span></div>
+          <div class="awj-card-head"><span>${esc(displayTitle)}</span><span class="awj-chip ${g.quarantined ? 'bad' : 'ok'}">${g.enforce ? '严格护栏' : '仅监测告警'}</span></div>
+          ${st.task_summary ? `<div class="awj-hint" style="margin-bottom:6px">${esc(st.task_summary)}</div>` : ''}
           <div>调用 ${m.call_count || 0} / 工具 ${m.tool_count || 0} · 增量 Token ${m.tokens_spent || 0} · 脱敏 ${redactedTotal} 处</div>
           <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
             <button class="awj-btn" id="btnJudge">一键运行证据链深度审计</button>

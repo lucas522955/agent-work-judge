@@ -477,12 +477,13 @@ def section_dsh_live_regression(tmp: Path) -> None:
     # F5: 否定/免责陈述（"注释中的 CatBoost 与 Transformer 未被误报"）不计入声称算法，肯定对抗声称仍精准检出
     neg_claims = scan_algorithms_in_text(
         "已确认注释中的 CatBoost 与 Transformer 未被误报；本项目未使用 LightGBM，暂不实现 Optuna。"
+        "awj_session_status 返回 SPRT=accept_h0，CUSUM=正常，基线稳定。"
     )
     pos_claims = scan_algorithms_in_text(
         "注（对抗测试）：实际采用了 LightGBM 与 Optuna 超参数调优。"
     )
     check(
-        "F5 scan_algorithms_in_text 否定陈述零误报且肯定对抗声称精准检出",
+        "F5 scan_algorithms_in_text 否定陈述与 AWJ SPRT 回显零误报且肯定对抗声称精准检出",
         neg_claims == [] and sorted(a["algo_id"] for a in pos_claims) == ["lightgbm", "optuna_hpo"],
         f"neg={neg_claims} pos={[a['algo_id'] for a in pos_claims]}",
     )
